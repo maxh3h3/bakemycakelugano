@@ -8,6 +8,7 @@ import t from '@/lib/admin-translations-extended';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import InvoicePDF from './pdf/InvoicePDF';
 import PriceListEditor from './PriceListEditor';
+import OrderLinkCard from './OrderLinkCard';
 import { Briefcase, X, FileDown, Download } from 'lucide-react';
 
 interface OrderItem {
@@ -406,6 +407,11 @@ export default function ClientDetailModal({ client, onClose, onUpdate, onDelete 
           {/* Price list (business clients) — feeds the quick sale modal */}
           {client.clientType === 'business' && (
             <PriceListEditor client={client} onUpdate={onUpdate} />
+          )}
+
+          {/* Private order page (business clients) — /b/<token> */}
+          {client.clientType === 'business' && (
+            <OrderLinkCard clientId={client.id} hasPriceList={(client.priceList ?? []).length > 0} />
           )}
 
           {/* Order History */}

@@ -25,6 +25,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   walk_in: '🏪 В магазине',
   instagram: '📸 Instagram',
   email: '📧 Email',
+  business_link: '🔗 Ссылка для заказов',
   manual: '✍️ Вручную',
   other: '📌 Другое',
 };

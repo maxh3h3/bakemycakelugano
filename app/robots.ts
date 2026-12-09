@@ -17,6 +17,7 @@ export default function robots(): MetadataRoute.Robots {
           '/cart/',
           '/_next/',
           '/private/',
+          '/b/',
         ],
       },
       {
@@ -27,6 +28,7 @@ export default function robots(): MetadataRoute.Robots {
           '/studio/',
           '/checkout/',
           '/cart/',
+          '/b/',
         ],
       },
     ],

@@ -12,6 +12,9 @@ export const clients = pgTable('clients', {
 
   // Agreed positions for business clients, shown in the quick sale modal (migration 048)
   priceList: jsonb('price_list').$type<{ name: string; price: number }[]>().default([]),
+
+  // Secret for the business order page /b/<token> (migration 049). NULL = no link.
+  orderToken: text('order_token'),
   
   // Contact methods (at least one required - enforced at application level)
   email: text('email'),

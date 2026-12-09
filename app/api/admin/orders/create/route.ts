@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
 import { supabaseAdmin } from '@/lib/supabase/server';
-import { generateOrderNumber } from '@/lib/order-number-generator';
 import { validateDeliveryAddress } from '@/lib/schemas/delivery';
-import { findOrCreateClient, updateClientStats } from '@/lib/clients/utils';
-import { emitNewOrderEvent } from '@/lib/events/production-events';
+import { findOrCreateClient } from '@/lib/clients/utils';
+import { createOrder } from '@/lib/orders/create-order';
 import { createRevenueFromOrder } from '@/lib/accounting/transactions';
 
 export async function POST(request: NextRequest) {
@@ -128,9 +127,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Generate order number (format: DD-MM-NN)
-    const order_number = await generateOrderNumber(delivery_date);
-
     // Ensure we have a client_id before creating the order
     if (!clientId) {
       return NextResponse.json(
@@ -139,82 +135,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create order
-    const { data: order, error: orderError } = await supabaseAdmin
-      .from('orders')
-      .insert({
-        order_number,
-        client_id: clientId,
-        delivery_date,
-        delivery_time: delivery_time || null,
-        delivery_type,
-        delivery_address: addressValidation.data,
-        customer_notes: customer_notes || null,
-        payment_method: payment_method || null,
+    let order: any;
+    let order_number: string;
+    try {
+      ({ order, orderNumber: order_number } = await createOrder({
+        clientId,
+        deliveryDate: delivery_date,
+        deliveryTime: delivery_time || null,
+        deliveryType: delivery_type,
+        deliveryAddress: addressValidation.data ?? null,
+        customerNotes: customer_notes || null,
+        paymentMethod: payment_method || null,
         paid: paid || false,
         channel: channel || 'phone',
-        total_amount: computedTotal,
-        delivery_fee: sanitizedDeliveryFee,
-        currency: 'CHF',
-      } as any)
-      .select()
-      .single();
-
-    if (orderError) {
-      console.error('Error creating order:', orderError);
+        totalAmount: computedTotal,
+        deliveryFee: sanitizedDeliveryFee,
+        items: order_items,
+        isImmediate: Boolean(is_immediate),
+      }));
+    } catch (createError) {
+      console.error('Error creating order:', createError);
       return NextResponse.json(
         { success: false, error: 'Failed to create order' },
-        { status: 500 }
-      );
-    }
-
-    // Update client stats (skip for immediate sales)
-    if (clientId && !is_immediate) {
-      try {
-        await updateClientStats(clientId);
-        console.log('Client stats updated');
-      } catch (statsError) {
-        console.error('Failed to update client stats:', statsError);
-        // Non-critical error, continue
-      }
-    }
-
-    // Create order items
-    // Immediate sales are marked as 'delivered' since they're fulfilled from shelf
-    const orderItemsData = order_items.map((item: any) => ({
-      order_id: (order as any).id,
-      order_number: order_number, // Denormalized for production view
-      delivery_type: delivery_type, // Denormalized for filtering immediate sales
-      delivery_date: delivery_date, // Denormalized for production view
-      delivery_time: delivery_time || null, // Denormalized for decoration view
-      product_id: item.product_id || null, // Nullable for custom manual orders
-      product_name: item.product_name,
-      product_image_urls: item.product_image_urls?.length ? item.product_image_urls : null,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      subtotal: item.subtotal,
-      selected_flavour: item.selected_flavour || null,
-      flavour_name: item.flavour_name || null,
-      weight_kg: item.weight_kg || null,
-      diameter_cm: item.diameter_cm || null,
-      writing_on_cake: item.writing_on_cake || null,
-      internal_decoration_notes: item.internal_decoration_notes || null,
-      staff_notes: item.staff_notes || null,
-      customer_notes: customer_notes || null,
-      production_status: is_immediate ? 'decorated' : 'new', // Immediate sales are complete (use final production status)
-      completed_at: is_immediate ? new Date().toISOString() : null, // Mark completion time
-    }));
-
-    const { error: itemsError } = await supabaseAdmin
-      .from('order_items')
-      .insert(orderItemsData as any);
-
-    if (itemsError) {
-      console.error('Error creating order items:', itemsError);
-      // Delete the order if items creation fails
-      await supabaseAdmin.from('orders').delete().eq('id', (order as any).id);
-      return NextResponse.json(
-        { success: false, error: 'Failed to create order items' },
         { status: 500 }
       );
     }
@@ -238,24 +180,6 @@ export async function POST(request: NextRequest) {
         console.error('Failed to create revenue transaction:', revenueError);
         // Don't throw - order is already created, revenue can be added manually
       }
-    }
-
-    // Emit SSE event for real-time production view updates (skip for immediate sales)
-    if (!is_immediate) {
-      try {
-        emitNewOrderEvent({
-          orderId: (order as any).id,
-          orderNumber: order_number,
-          deliveryDate: delivery_date,
-          itemCount: order_items.length,
-        });
-        console.log('SSE new_order event emitted');
-      } catch (sseError) {
-        console.error('Failed to emit SSE event:', sseError);
-        // Don't throw - order is already created, SSE is not critical
-      }
-    } else {
-      console.log('Immediate sale - skipping SSE production event');
     }
 
     return NextResponse.json(

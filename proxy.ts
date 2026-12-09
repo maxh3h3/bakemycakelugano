@@ -20,9 +20,10 @@ export const config = {
   // - /api (API routes)
   // - /admin (Admin panel - Russian only, no locale)
   // - /studio (Sanity Studio)
+  // - /b/<token> (business order pages, no locale)
   // - /_next (Next.js internals)
   // - /_vercel (Vercel internals)
   // - /images, /icons, etc. (static files)
-  matcher: ['/((?!api|admin|studio|_next|_vercel|.*\\..*).*)'],
+  matcher: ['/((?!api|admin|studio|b/|_next|_vercel|.*\\..*).*)'],
 };
 
