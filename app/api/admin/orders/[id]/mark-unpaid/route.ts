@@ -44,6 +44,20 @@ export async function POST(
       );
     }
 
+    // A refunded order keeps its sale: un-paying it would leave the refund
+    // row in the books with no revenue against it.
+    const { count: refundCount } = await supabase
+      .from('financial_transactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('source_type', 'refund')
+      .eq('source_id', id);
+    if (refundCount && refundCount > 0) {
+      return NextResponse.json(
+        { success: false, error: 'По заказу был возврат — его нельзя сделать неоплаченным' },
+        { status: 400 }
+      );
+    }
+
     // Delete associated revenue transaction (if exists)
     try {
       const { error: deleteTransactionError } = await supabase

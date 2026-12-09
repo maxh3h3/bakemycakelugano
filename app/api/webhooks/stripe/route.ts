@@ -15,6 +15,7 @@ import { findOrCreateClient, updateClientStats } from '@/lib/clients/utils';
 import { emitNewOrderEvent } from '@/lib/events/production-events';
 import { createRevenueFromOrder } from '@/lib/accounting/transactions';
 import { sendPurchaseEvent } from '@/lib/meta-capi';
+import { syncStripeRefunds } from '@/lib/orders/refunds';
 
 /**
  * Batch-fetches product images from Sanity for a list of product IDs.
@@ -108,6 +109,18 @@ export async function POST(request: NextRequest) {
         const paymentIntent = event.data.object as Stripe.PaymentIntent;
         console.log('Payment failed:', paymentIntent.id);
         // TODO: Handle payment failure (send email, update order status, etc.)
+        break;
+      }
+
+      case 'charge.refunded': {
+        // Refunds made in the Stripe Dashboard (the admin button records its
+        // own; stripe_refund_id dedups the two).
+        const charge = event.data.object as Stripe.Charge;
+        const pi = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+        if (pi) {
+          const added = await syncStripeRefunds(pi);
+          console.log(`charge.refunded ${pi}: ${added} refund row(s) added`);
+        }
         break;
       }
 

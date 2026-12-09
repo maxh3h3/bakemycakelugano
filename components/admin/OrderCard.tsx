@@ -9,6 +9,7 @@ import { parseDateFromDB } from '@/lib/utils';
 import EditOrderModal from '@/components/admin/EditOrderModal';
 import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
 import OrderConfirmationModal from '@/components/admin/OrderConfirmationModal';
+import OrderRefund from '@/components/admin/OrderRefund';
 import t from '@/lib/admin-translations-extended';
 import { Edit, ChevronDown, Trash2, Pencil, Paintbrush, FileText, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
 
@@ -959,6 +960,11 @@ export default function OrderCard({ order: initialOrder, onUpdate }: OrderCardPr
 
               </div>
             </div>
+
+            {/* Refunds: last thing in the expanded card, deliberately out of quick reach */}
+            {isExpanded && order.paid && (
+              <OrderRefund orderId={order.id} onRefunded={onUpdate} />
+            )}
 
           </div>
         </div>

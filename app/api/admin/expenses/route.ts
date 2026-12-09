@@ -26,7 +26,8 @@ export async function GET(request: NextRequest) {
     let query = (supabaseAdmin as any)
       .from('financial_transactions')
       .select('*', { count: 'exact' })
-      .eq('type', 'expense'); // Only get expenses
+      .eq('type', 'expense') // Only get expenses
+      .neq('source_type', 'refund'); // refunds live on their order, not in this editable list
 
     // Apply category filter
     if (category) {

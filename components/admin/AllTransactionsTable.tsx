@@ -31,6 +31,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   marketing: '📢 Маркетинг',
   rent: '🏠 Аренда',
   other: '📌 Другое',
+  refund: '↩️ Возврат',
 };
 
 const CHANNEL_LABELS: Record<string, string> = {
