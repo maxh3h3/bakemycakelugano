@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, eq } from 'drizzle-orm';
+import { db, financial_transactions } from '@/lib/db';
 
 /**
  * PUT /api/admin/expenses/[id]
@@ -51,14 +52,11 @@ export async function PUT(
     }
 
     // Check if expense transaction exists
-    const { data: existingTransaction, error: fetchError } = await (supabaseAdmin as any)
-      .from('financial_transactions')
-      .select('*')
-      .eq('id', id)
-      .eq('type', 'expense')
-      .single();
+    const [existingTransaction] = await db.select({ id: financial_transactions.id }).from(financial_transactions)
+      .where(and(eq(financial_transactions.id, id), eq(financial_transactions.type, 'expense')))
+      .limit(1);
 
-    if (fetchError || !existingTransaction) {
+    if (!existingTransaction) {
       return NextResponse.json(
         { success: false, error: 'Expense not found' },
         { status: 404 }
@@ -66,9 +64,9 @@ export async function PUT(
     }
 
     // Update expense transaction
-    const updates = {
+    const updates: Partial<typeof financial_transactions.$inferInsert> = {
       date,
-      amount: parseFloat(amount).toFixed(2),
+      amount: Math.round(parseFloat(amount) * 100) / 100,
       currency: currency || 'CHF',
       description: description.trim(),
       expense_category: category,
@@ -76,20 +74,7 @@ export async function PUT(
       updated_at: new Date().toISOString(),
     };
 
-    const { data: transaction, error: updateError } = await (supabaseAdmin as any)
-      .from('financial_transactions')
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (updateError) {
-      console.error('Error updating expense transaction:', updateError);
-      return NextResponse.json(
-        { success: false, error: 'Failed to update expense' },
-        { status: 500 }
-      );
-    }
+    const [transaction] = await db.update(financial_transactions).set(updates).where(eq(financial_transactions.id, id)).returning();
 
     // Transform back to Expense format for compatibility
     const expense = {
@@ -134,14 +119,11 @@ export async function DELETE(
     const { id } = await params;
 
     // Check if expense transaction exists
-    const { data: existingTransaction, error: fetchError } = await (supabaseAdmin as any)
-      .from('financial_transactions')
-      .select('*')
-      .eq('id', id)
-      .eq('type', 'expense')
-      .single();
+    const [existingTransaction] = await db.select({ id: financial_transactions.id }).from(financial_transactions)
+      .where(and(eq(financial_transactions.id, id), eq(financial_transactions.type, 'expense')))
+      .limit(1);
 
-    if (fetchError || !existingTransaction) {
+    if (!existingTransaction) {
       return NextResponse.json(
         { success: false, error: 'Expense not found' },
         { status: 404 }
@@ -149,18 +131,7 @@ export async function DELETE(
     }
 
     // Delete expense transaction
-    const { error: deleteError } = await (supabaseAdmin as any)
-      .from('financial_transactions')
-      .delete()
-      .eq('id', id);
-
-    if (deleteError) {
-      console.error('Error deleting expense transaction:', deleteError);
-      return NextResponse.json(
-        { success: false, error: 'Failed to delete expense' },
-        { status: 500 }
-      );
-    }
+    await db.delete(financial_transactions).where(eq(financial_transactions.id, id));
 
     return NextResponse.json({
       success: true,

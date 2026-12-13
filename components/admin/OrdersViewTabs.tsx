@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Database } from '@/lib/supabase/types';
+import type { ClientRow, OrderItemRow, OrderRow } from '@/lib/db/rows';
 import OrdersTable from './OrdersTable';
 import DatePicker from '@/components/products/DatePicker';
 import { parseDateFromDB, extractTimeForSorting } from '@/lib/utils';
@@ -9,9 +9,9 @@ import { VITRINA_CLIENT_ID, TOKU_RAMEN_CLIENT_ID } from '@/lib/constants/quick-s
 import t from '@/lib/admin-translations-extended';
 import { ArrowDown, ArrowUp, User, Soup } from 'lucide-react';
 
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type Client = Database['public']['Tables']['clients']['Row'];
+type Order = OrderRow;
+type OrderItem = OrderItemRow;
+type Client = ClientRow;
 
 interface OrderWithItems extends Order {
   order_items: OrderItem[];

@@ -5,9 +5,9 @@
 // Language: Russian (native text, no transliteration)
 
 import { Document, Page, Text, View, Image, StyleSheet, Font } from '@react-pdf/renderer';
-import type { Database } from '@/lib/supabase/types';
+import type { OrderItemRow } from '@/lib/db/rows';
 
-type OrderItem = Database['public']['Tables']['order_items']['Row'] & {
+type OrderItem = OrderItemRow & {
   delivery_time?: string | null; // Extended type for denormalized field (migration pending)
 };
 

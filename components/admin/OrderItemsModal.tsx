@@ -23,12 +23,12 @@ import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import OrderItemImageCarousel from '@/components/admin/OrderItemImageCarousel';
-import type { Database } from '@/lib/supabase/types';
+import type { OrderItemRow } from '@/lib/db/rows';
 import { parseDateFromDB } from '@/lib/utils';
 import t from '@/lib/admin-translations-extended';
 import { Cake, Weight, Circle } from 'lucide-react';
 
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
+type OrderItem = OrderItemRow;
 
 interface OrderGroup {
   order_number: string;

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { asc, desc, isNull } from 'drizzle-orm';
+import { db, order_emails } from '@/lib/db';
 import { contactInfo } from '@/lib/email/contacts';
 import type { EmailThreadSummary } from '@/lib/email/types';
 
@@ -11,20 +12,17 @@ export async function GET() {
   const auth = await requireAdminRole(['owner']);
   if (auth instanceof NextResponse) return auth;
 
-  // Supabase caps a response at 1000 rows, so page through all of them.
-  const PAGE = 1000;
-  const data: any[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data: page, error } = await (supabaseAdmin as any)
-      .from('order_emails')
-      .select('direction, from_email, to_email, subject, body_text, email_date, order_id')
-      .is('hidden_at', null)
-      .order('email_date', { ascending: false })
-      .order('id')
-      .range(from, from + PAGE - 1);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    data.push(...page);
-    if (page.length < PAGE) break;
+  let data;
+  try {
+    data = await db.select({
+      direction: order_emails.direction, from_email: order_emails.from_email, to_email: order_emails.to_email,
+      subject: order_emails.subject, body_text: order_emails.body_text, email_date: order_emails.email_date,
+      order_id: order_emails.order_id,
+    }).from(order_emails)
+      .where(isNull(order_emails.hidden_at))
+      .orderBy(desc(order_emails.email_date), asc(order_emails.id));
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 
   const threads = new Map<string, EmailThreadSummary>();
@@ -45,7 +43,7 @@ export async function GET() {
         contact,
         name: null,
         latestSubject: email.subject || '(без темы)',
-        latestDate: email.email_date,
+        latestDate: email.email_date ?? '',
         latestDirection: email.direction,
         awaitingReply: email.direction === 'inbound',
         preview: (email.body_text || '').slice(0, 140).replace(/\s+/g, ' ').trim(),

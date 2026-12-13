@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { createClient } from '@supabase/supabase-js';
+import { and, eq } from 'drizzle-orm';
+import { db, orders, financial_transactions } from '@/lib/db';
 import { createRevenueFromOrder } from '@/lib/accounting/transactions';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 /**
  * POST /api/admin/orders/[id]/mark-paid
@@ -25,17 +23,13 @@ export async function POST(
     const methodProvided = Object.prototype.hasOwnProperty.call(body, 'payment_method');
     const payment_method = body.payment_method as string | null | undefined;
 
-    // Create untyped Supabase client
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
     // Fetch the order with client info
-    const { data: order, error: fetchError } = await supabase
-      .from('orders')
-      .select('*, clients(name)')
-      .eq('id', id)
-      .single();
+    const order = await db.query.orders.findFirst({
+      where: eq(orders.id, id),
+      with: { clients: { columns: { name: true } } },
+    });
 
-    if (fetchError || !order) {
+    if (!order) {
       return NextResponse.json(
         { success: false, error: 'Не удалось найти заказ' },
         { status: 404 }
@@ -51,49 +45,22 @@ export async function POST(
         return NextResponse.json({ success: true, message: 'Способ оплаты не изменился' });
       }
 
-      const { error: updateError } = await supabase
-        .from('orders')
-        .update({ payment_method: method, updated_at: new Date().toISOString() })
-        .eq('id', id);
+      await db.update(orders)
+        .set({ payment_method: method ?? null, updated_at: new Date().toISOString() })
+        .where(eq(orders.id, id));
 
-      if (updateError) {
-        console.error('Error updating payment method:', updateError);
-        return NextResponse.json(
-          { success: false, error: 'Не удалось обновить способ оплаты' },
-          { status: 500 }
-        );
-      }
-
-      const { error: txError } = await supabase
-        .from('financial_transactions')
-        .update({ payment_method: method })
-        .eq('source_type', 'order')
-        .eq('source_id', id);
-
-      if (txError) {
-        console.error('Error syncing revenue transaction payment method:', txError);
-      }
+      await db.update(financial_transactions)
+        .set({ payment_method: method ?? null })
+        .where(and(eq(financial_transactions.source_type, 'order'), eq(financial_transactions.source_id, id)))
+        .catch((txError) => console.error('Error syncing revenue transaction payment method:', txError));
 
       return NextResponse.json({ success: true, message: 'Способ оплаты обновлён' });
     }
 
     // Update order to paid
-    const { error: updateError } = await supabase
-      .from('orders')
-      .update({
-        paid: true,
-        payment_method: method,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id);
-
-    if (updateError) {
-      console.error('Error marking order as paid:', updateError);
-      return NextResponse.json(
-        { success: false, error: 'Не удалось обновить заказ' },
-        { status: 500 }
-      );
-    }
+    await db.update(orders)
+      .set({ paid: true, payment_method: method ?? null, updated_at: new Date().toISOString() })
+      .where(eq(orders.id, id));
 
     // Create revenue transaction
     try {
@@ -105,11 +72,11 @@ export async function POST(
         orderNumber: order.order_number,
         customerName: customerName,
         totalAmount: order.total_amount.toString(),
-        currency: order.currency,
+        currency: order.currency ?? 'CHF',
         clientId: order.client_id,
-        paymentMethod: method,
+        paymentMethod: method ?? null,
         channel: order.channel || 'phone',
-        createdAt: orderDate,
+        createdAt: orderDate ?? new Date().toISOString(),
       });
 
       if (!result.success) {

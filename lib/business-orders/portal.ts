@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { desc, eq, sql } from 'drizzle-orm';
+import { db, clients, orders } from '@/lib/db';
 import type { PriceListItem } from '@/lib/clients/price-list';
 import { deliveryWindow, isWeekend } from './dates';
 
@@ -24,11 +25,11 @@ export interface Business {
 
 export async function findBusinessByToken(token: string): Promise<Business | null> {
   if (!TOKEN_RE.test(token)) return null;
-  const { data } = await (supabaseAdmin as any)
-    .from('clients')
-    .select('id, name, email, phone, price_list')
-    .eq('order_token', token)
-    .maybeSingle();
+  const [data] = await db
+    .select({ id: clients.id, name: clients.name, email: clients.email, phone: clients.phone, price_list: clients.price_list })
+    .from(clients)
+    .where(eq(clients.order_token, token))
+    .limit(1);
   if (!data) return null;
   return {
     id: data.id,
@@ -50,23 +51,25 @@ export interface HistoryOrder {
 }
 
 export async function orderHistory(clientId: string): Promise<HistoryOrder[]> {
-  const { data, error } = await (supabaseAdmin as any)
-    .from('orders')
-    .select('order_number, delivery_date, delivery_type, total_amount, created_at, order_items(product_name, quantity, unit_price)')
-    .eq('client_id', clientId)
-    .order('delivery_date', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false })
-    .limit(HISTORY_LIMIT);
-  if (error) {
+  let data;
+  try {
+    data = await db.query.orders.findMany({
+      columns: { order_number: true, delivery_date: true, delivery_type: true, total_amount: true, created_at: true },
+      with: { order_items: { columns: { product_name: true, quantity: true, unit_price: true } } },
+      where: eq(orders.client_id, clientId),
+      orderBy: [sql`${orders.delivery_date} desc nulls last`, desc(orders.created_at)],
+      limit: HISTORY_LIMIT,
+    });
+  } catch (error) {
     console.error('Business history query failed:', error);
     return [];
   }
-  return (data || []).map((o: any) => ({
+  return data.map((o) => ({
     orderNumber: o.order_number,
     deliveryDate: o.delivery_date,
     deliveryType: o.delivery_type,
     total: Number(o.total_amount),
-    items: (o.order_items || []).map((i: any) => ({
+    items: o.order_items.map((i) => ({
       name: i.product_name,
       quantity: i.quantity,
       unitPrice: Number(i.unit_price),

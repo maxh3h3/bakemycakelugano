@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { desc, eq } from 'drizzle-orm';
+import { db, clients, orders as ordersTable } from '@/lib/db';
+import { isUniqueViolation } from '@/lib/db/errors';
+import { toClientView } from '@/lib/clients/types';
 import { deleteClient } from '@/lib/clients/utils';
 import { parsePriceList } from '@/lib/clients/price-list';
 
@@ -18,73 +21,26 @@ export async function GET(
 
     const { id: clientId } = await params;
 
-    // Fetch client
-    const { data: client, error: clientError } = await (supabaseAdmin as any)
-      .from('clients')
-      .select('*')
-      .eq('id', clientId)
-      .single();
-
-    if (clientError) {
-      if (clientError.code === 'PGRST116') {
-        return NextResponse.json(
-          { success: false, error: 'Client not found' },
-          { status: 404 }
-        );
-      }
-      console.error('Error fetching client:', clientError);
+    const [client] = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1);
+    if (!client) {
       return NextResponse.json(
-        { success: false, error: 'Failed to fetch client' },
-        { status: 500 }
+        { success: false, error: 'Client not found' },
+        { status: 404 }
       );
     }
 
-    // Fetch client's orders with order items
-    const { data: orders, error: ordersError } = await supabaseAdmin
-      .from('orders')
-      .select(`
-        id,
-        order_number,
-        total_amount,
-        delivery_date,
-        created_at,
-        paid,
-        channel,
-        order_items (
-          id,
-          product_name,
-          quantity,
-          unit_price,
-          subtotal
-        )
-      `)
-      .eq('client_id', clientId)
-      .order('created_at', { ascending: false });
-
-    if (ordersError) {
+    // Client's orders with their items; return the client without orders rather than failing
+    const orders = await db.query.orders.findMany({
+      columns: { id: true, order_number: true, total_amount: true, delivery_date: true, created_at: true, paid: true, channel: true },
+      with: { order_items: { columns: { id: true, product_name: true, quantity: true, unit_price: true, subtotal: true } } },
+      where: eq(ordersTable.client_id, clientId),
+      orderBy: [desc(ordersTable.created_at)],
+    }).catch((ordersError) => {
       console.error('Error fetching orders:', ordersError);
-      // Return client without orders rather than failing completely
-    }
+      return [];
+    });
 
-    // Map snake_case DB fields to camelCase TypeScript fields
-    const mappedClient = {
-      id: client.id,
-      name: client.name,
-      email: client.email,
-      phone: client.phone,
-      whatsapp: client.whatsapp,
-      instagramHandle: client.instagram_handle,
-      preferredContact: client.preferred_contact,
-      firstOrderDate: client.first_order_date,
-      lastOrderDate: client.last_order_date,
-      totalOrders: client.total_orders,
-      totalSpent: client.total_spent,
-      notes: client.notes,
-      clientType: client.client_type || 'individual',
-      priceList: client.price_list ?? [],
-      createdAt: client.created_at,
-      updatedAt: client.updated_at,
-    };
+    const mappedClient = toClientView(client);
 
     return NextResponse.json({
       success: true,
@@ -135,7 +91,7 @@ export async function PATCH(
     }
 
     // Build update object with only provided fields
-    const updates: any = {};
+    const updates: Partial<typeof clients.$inferInsert> = {};
     if (name !== undefined) updates.name = name.trim();
     if (email !== undefined) updates.email = email?.trim() || null;
     if (phone !== undefined) updates.phone = phone?.trim() || null;
@@ -152,23 +108,11 @@ export async function PATCH(
       updates.price_list = parsed.items;
     }
 
-    // Update client
-    const { data: client, error: updateError } = await (supabaseAdmin as any)
-      .from('clients')
-      .update(updates)
-      .eq('id', clientId)
-      .select()
-      .single();
-
-    if (updateError) {
-      if (updateError.code === 'PGRST116') {
-        return NextResponse.json(
-          { success: false, error: 'Client not found' },
-          { status: 404 }
-        );
-      }
-      // Check for unique constraint violation
-      if (updateError.code === '23505') {
+    let client;
+    try {
+      [client] = await db.update(clients).set(updates).where(eq(clients.id, clientId)).returning();
+    } catch (updateError) {
+      if (isUniqueViolation(updateError)) {
         return NextResponse.json(
           { success: false, error: 'A client with this email or phone already exists' },
           { status: 409 }
@@ -180,26 +124,13 @@ export async function PATCH(
         { status: 500 }
       );
     }
-
-    // Map snake_case DB fields to camelCase TypeScript fields
-    const mappedClient = {
-      id: client.id,
-      name: client.name,
-      email: client.email,
-      phone: client.phone,
-      whatsapp: client.whatsapp,
-      instagramHandle: client.instagram_handle,
-      preferredContact: client.preferred_contact,
-      firstOrderDate: client.first_order_date,
-      lastOrderDate: client.last_order_date,
-      totalOrders: client.total_orders,
-      totalSpent: client.total_spent,
-      notes: client.notes,
-      clientType: client.client_type || 'individual',
-      priceList: client.price_list ?? [],
-      createdAt: client.created_at,
-      updatedAt: client.updated_at,
-    };
+    if (!client) {
+      return NextResponse.json(
+        { success: false, error: 'Client not found' },
+        { status: 404 }
+      );
+    }
+    const mappedClient = toClientView(client);
 
     return NextResponse.json({
       success: true,

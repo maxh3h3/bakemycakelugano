@@ -14,9 +14,8 @@
 
 import type Stripe from 'stripe';
 import { stripe } from '@/lib/stripe/server';
-import { supabaseAdmin } from '@/lib/supabase/server';
-
-const db = supabaseAdmin as any;
+import { and, asc, eq } from 'drizzle-orm';
+import { db, orders, financial_transactions } from '@/lib/db';
 
 /** Stripe refund states that mean the money is (or will be) back with the customer. */
 const LIVE_STRIPE_STATUSES = new Set(['succeeded', 'pending', 'requires_action']);
@@ -44,7 +43,7 @@ export interface RefundState {
 interface OrderForRefund {
   id: string;
   order_number: string | null;
-  total_amount: string | number;
+  total_amount: number;
   paid: boolean | null;
   payment_method: string | null;
   stripe_payment_intent_id: string | null;
@@ -66,23 +65,32 @@ function luganoDate(unixSeconds: number): string {
   );
 }
 
+const ORDER_FOR_REFUND = {
+  columns: {
+    id: true, order_number: true, total_amount: true, paid: true,
+    payment_method: true, stripe_payment_intent_id: true, client_id: true,
+  },
+  with: { clients: { columns: { name: true } } },
+} as const;
+
 async function loadOrder(orderId: string): Promise<OrderForRefund | null> {
-  const { data } = await db
-    .from('orders')
-    .select('id, order_number, total_amount, paid, payment_method, stripe_payment_intent_id, client_id, clients(name)')
-    .eq('id', orderId)
-    .single();
-  return data ?? null;
+  const order = await db.query.orders.findFirst({ ...ORDER_FOR_REFUND, where: eq(orders.id, orderId) });
+  return order ?? null;
 }
 
 async function loadRefunds(orderId: string): Promise<RefundRow[]> {
-  const { data } = await db
-    .from('financial_transactions')
-    .select('id, date, amount, description, stripe_refund_id, created_at')
-    .eq('source_type', 'refund')
-    .eq('source_id', orderId)
-    .order('created_at', { ascending: true });
-  return (data ?? []).map((r: any) => ({ ...r, amount: Number(r.amount) }));
+  return db
+    .select({
+      id: financial_transactions.id,
+      date: financial_transactions.date,
+      amount: financial_transactions.amount,
+      description: financial_transactions.description,
+      stripe_refund_id: financial_transactions.stripe_refund_id,
+      created_at: financial_transactions.created_at,
+    })
+    .from(financial_transactions)
+    .where(and(eq(financial_transactions.source_type, 'refund'), eq(financial_transactions.source_id, orderId)))
+    .orderBy(asc(financial_transactions.created_at));
 }
 
 /** Cents Stripe will still let us refund on this payment. */
@@ -141,10 +149,10 @@ async function insertRefundRow(params: {
   stripeRefundId: string | null;
   paymentMethod: string | null;
 }) {
-  const row = {
+  const row: typeof financial_transactions.$inferInsert = {
     type: 'expense',
     date: params.date,
-    amount: toChf(params.amountCents).toFixed(2),
+    amount: toChf(params.amountCents),
     currency: 'CHF',
     description: describe(params.order, params.reason),
     source_type: 'refund',
@@ -157,14 +165,12 @@ async function insertRefundRow(params: {
     stripe_refund_id: params.stripeRefundId,
   };
 
-  if (params.stripeRefundId) {
-    const { error } = await db
-      .from('financial_transactions')
-      .upsert(row, { onConflict: 'stripe_refund_id', ignoreDuplicates: true });
-    if (error) throw new Error(`Не удалось записать возврат: ${error.message}`);
-  } else {
-    const { error } = await db.from('financial_transactions').insert(row);
-    if (error) throw new Error(`Не удалось записать возврат: ${error.message}`);
+  try {
+    // A row with the same stripe_refund_id (button vs webhook race) is left alone
+    await db.insert(financial_transactions).values(row)
+      .onConflictDoNothing({ target: financial_transactions.stripe_refund_id });
+  } catch (error: any) {
+    throw new Error(`Не удалось записать возврат: ${error?.cause?.message ?? error?.message}`);
   }
 }
 
@@ -247,11 +253,10 @@ export async function refundOrder(params: {
  * yet (refunds made in the Stripe Dashboard). Called from the webhook.
  */
 export async function syncStripeRefunds(paymentIntentId: string): Promise<number> {
-  const { data: order } = await db
-    .from('orders')
-    .select('id, order_number, total_amount, paid, payment_method, stripe_payment_intent_id, client_id, clients(name)')
-    .eq('stripe_payment_intent_id', paymentIntentId)
-    .maybeSingle();
+  const order = await db.query.orders.findFirst({
+    ...ORDER_FOR_REFUND,
+    where: eq(orders.stripe_payment_intent_id, paymentIntentId),
+  });
   if (!order) {
     console.log(`Refund for unknown payment ${paymentIntentId} — no order, skipped`);
     return 0;
@@ -261,11 +266,8 @@ export async function syncStripeRefunds(paymentIntentId: string): Promise<number
   let added = 0;
   for (const r of refunds.data as Stripe.Refund[]) {
     if (!LIVE_STRIPE_STATUSES.has(r.status ?? '')) continue;
-    const { data: existing } = await db
-      .from('financial_transactions')
-      .select('id')
-      .eq('stripe_refund_id', r.id)
-      .maybeSingle();
+    const [existing] = await db.select({ id: financial_transactions.id }).from(financial_transactions)
+      .where(eq(financial_transactions.stripe_refund_id, r.id)).limit(1);
     if (existing) continue;
     await insertRefundRow({
       order,

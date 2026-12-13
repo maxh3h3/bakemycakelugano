@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import type { Client } from '@/lib/db/schema';
+import type { Client } from '@/lib/clients/types';
 import ConfirmationDialog from '@/components/ui/ConfirmationDialog';
 import DatePicker from '@/components/products/DatePicker';
 import t from '@/lib/admin-translations-extended';

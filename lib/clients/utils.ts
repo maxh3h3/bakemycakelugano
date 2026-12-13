@@ -1,5 +1,8 @@
-import { supabaseAdmin } from '@/lib/supabase/server';
-import type { Client, NewClient } from '@/lib/db/schema';
+import { eq, ilike, or, sql } from 'drizzle-orm';
+import { db, clients, orders } from '@/lib/db';
+import type { ClientRow } from '@/lib/db/rows';
+
+type Client = ClientRow;
 
 /**
  * Contact information for finding or creating a client
@@ -86,36 +89,22 @@ export async function findOrCreateClient(
     let existingClient: Client | null = null;
 
     if (email) {
-      const { data, error } = await (supabaseAdmin as any)
-        .from('clients')
-        .select('*')
-        .ilike('email', email)
-        .limit(1)
-        .single();
-
-      if (!error && data) {
-        existingClient = data as Client;
-      }
+      const [row] = await db.select().from(clients)
+        .where(sql`lower(${clients.email}) = lower(${email})`)
+        .limit(1);
+      existingClient = row ?? null;
     }
 
     // If not found by email, try phone
     if (!existingClient && phone) {
-      const { data, error } = await (supabaseAdmin as any)
-        .from('clients')
-        .select('*')
-        .eq('phone', phone)
-        .limit(1)
-        .single();
-
-      if (!error && data) {
-        existingClient = data as Client;
-      }
+      const [row] = await db.select().from(clients).where(eq(clients.phone, phone)).limit(1);
+      existingClient = row ?? null;
     }
 
     // Step 2: If client exists, optionally update contact info if more complete
     if (existingClient) {
       // Check if we should update any fields (e.g., adding missing contact methods)
-      const updates: Record<string, any> = {};
+      const updates: Partial<typeof clients.$inferInsert> = {};
       let needsUpdate = false;
 
       if (email && !existingClient.email) {
@@ -130,13 +119,13 @@ export async function findOrCreateClient(
         updates.whatsapp = whatsapp;
         needsUpdate = true;
       }
-      if (instagramHandle && !existingClient.instagramHandle) {
+      if (instagramHandle && !existingClient.instagram_handle) {
         updates.instagram_handle = instagramHandle; // snake_case for DB
         needsUpdate = true;
       }
 
       // Update preferred contact if not set
-      if (!existingClient.preferredContact && channel) {
+      if (!existingClient.preferred_contact && channel) {
         const inferred = inferPreferredContact(channel, contactInfo);
         if (inferred) {
           updates.preferred_contact = inferred; // snake_case for DB
@@ -145,20 +134,17 @@ export async function findOrCreateClient(
       }
 
       if (needsUpdate) {
-        const { data: updatedClient, error: updateError } = await ((supabaseAdmin as any)
-          .from('clients')
-          .update(updates)
-          .eq('id', existingClient.id)
-          .select()
-          .single());
-
-        if (updateError) {
+        try {
+          const [updatedClient] = await db.update(clients)
+            .set(updates)
+            .where(eq(clients.id, existingClient.id))
+            .returning();
+          return { client: updatedClient ?? existingClient, isNew: false };
+        } catch (updateError) {
           console.error('Error updating client:', updateError);
           // Return existing client even if update fails
           return { client: existingClient, isNew: false };
         }
-
-        return { client: updatedClient as Client, isNew: false };
       }
 
       return { client: existingClient, isNew: false };
@@ -167,8 +153,7 @@ export async function findOrCreateClient(
     // Step 3: Create new client
     const preferredContact = inferPreferredContact(channel || null, contactInfo);
 
-    // Use snake_case for Supabase column names
-    const newClientData = {
+    const newClientData: typeof clients.$inferInsert = {
       name,
       email: email || null,
       phone: phone || null,
@@ -177,22 +162,13 @@ export async function findOrCreateClient(
       preferred_contact: preferredContact || null,
       notes: notes || null,
       total_orders: 0,
-      total_spent: '0',
+      total_spent: 0,
       first_order_date: null,
       last_order_date: null,
     };
 
-    const { data: newClient, error: createError } = await ((supabaseAdmin as any)
-      .from('clients')
-      .insert(newClientData)
-      .select()
-      .single());
-
-    if (createError) {
-      throw new Error(`Failed to create client: ${createError.message}`);
-    }
-
-    return { client: newClient as Client, isNew: true };
+    const [newClient] = await db.insert(clients).values(newClientData).returning();
+    return { client: newClient, isNew: true };
   } catch (error) {
     console.error('Error in findOrCreateClient:', error);
     throw error;
@@ -206,39 +182,27 @@ export async function findOrCreateClient(
 export async function updateClientStats(clientId: string): Promise<void> {
   try {
     // Calculate stats from orders
-    const { data: stats, error: statsError } = await supabaseAdmin
-      .from('orders')
-      .select('total_amount, created_at, delivery_date')
-      .eq('client_id', clientId) as any;
+    const stats = await db
+      .select({ total_amount: orders.total_amount, created_at: orders.created_at, delivery_date: orders.delivery_date })
+      .from(orders)
+      .where(eq(orders.client_id, clientId));
 
-    if (statsError) {
-      throw new Error(`Failed to fetch order stats: ${statsError.message}`);
-    }
-
-    if (!stats || stats.length === 0) {
+    if (stats.length === 0) {
       // No orders for this client, reset stats
-      await ((supabaseAdmin as any)
-        .from('clients')
-        .update({
-          total_orders: 0,
-          total_spent: '0',
-          first_order_date: null,
-          last_order_date: null,
-        })
-        .eq('id', clientId));
+      await db.update(clients)
+        .set({ total_orders: 0, total_spent: 0, first_order_date: null, last_order_date: null })
+        .where(eq(clients.id, clientId));
       return;
     }
 
     // Calculate aggregates
     const totalOrders = stats.length;
-    const totalSpent = stats.reduce((sum: number, order: any) => {
-      return sum + parseFloat(order.total_amount || '0');
-    }, 0);
+    const totalSpent = stats.reduce((sum, order) => sum + (order.total_amount || 0), 0);
 
     // Find first and last order dates
     const sortedDates = stats
-      .map((order: any) => order.created_at)
-      .filter((date: any) => date)
+      .map((order) => order.created_at)
+      .filter((date): date is string => !!date)
       .sort();
 
     // Use UTC date for consistency with timestamp fields (created_at is stored in UTC)
@@ -248,19 +212,14 @@ export async function updateClientStats(clientId: string): Promise<void> {
       : null;
 
     // Update client
-    const { error: updateError } = await ((supabaseAdmin as any)
-      .from('clients')
-        .update({
+    await db.update(clients)
+      .set({
         total_orders: totalOrders,
-        total_spent: totalSpent.toFixed(2),
+        total_spent: Math.round(totalSpent * 100) / 100,
         first_order_date: firstOrderDate,
         last_order_date: lastOrderDate,
       })
-      .eq('id', clientId));
-
-    if (updateError) {
-      throw new Error(`Failed to update client stats: ${updateError.message}`);
-    }
+      .where(eq(clients.id, clientId));
   } catch (error) {
     console.error('Error updating client stats:', error);
     throw error;
@@ -276,56 +235,47 @@ export async function searchClients(
   limit: number = 10
 ): Promise<ClientSearchResult[]> {
   try {
-    if (!query || query.trim().length < 2) {
-      // For very short queries, return recent clients
-      const { data, error } = await (supabaseAdmin as any)
-        .from('clients')
-        .select('id, name, email, phone, instagram_handle, preferred_contact, total_orders, total_spent, last_order_date')
-        .order('last_order_date', { ascending: false, nullsFirst: false })
-        .limit(limit);
-
-      if (error) {
-        throw new Error(`Search error: ${error.message}`);
-      }
-
-      return (data || []).map((client: any) => ({
-        id: client.id,
-        name: client.name,
-        email: client.email,
-        phone: client.phone,
-        instagramHandle: client.instagram_handle,
-        preferredContact: client.preferred_contact,
-        totalOrders: client.total_orders || 0,
-        totalSpent: client.total_spent || '0',
-        lastOrderDate: client.last_order_date,
-      }));
-    }
-
-    const searchTerm = query.trim().toLowerCase();
-
-    // Search across name, email, and phone
-    const { data, error } = await ((supabaseAdmin as any)
-      .from('clients')
-      .select('id, name, email, phone, instagram_handle, preferred_contact, total_orders, total_spent, last_order_date')
-      .or(`name.ilike.%${searchTerm}%,email.ilike.%${searchTerm}%,phone.ilike.%${searchTerm}%`)
-      .order('total_orders', { ascending: false })
-      .limit(limit));
-
-    if (error) {
-      throw new Error(`Search error: ${error.message}`);
-    }
-
-    return (data || []).map((client: any) => ({
-      id: client.id,
-      name: client.name,
+    const columns = {
+      id: clients.id,
+      name: clients.name,
+      email: clients.email,
+      phone: clients.phone,
+      instagram_handle: clients.instagram_handle,
+      preferred_contact: clients.preferred_contact,
+      total_orders: clients.total_orders,
+      total_spent: clients.total_spent,
+      last_order_date: clients.last_order_date,
+    };
+    const toResult = (client: { [K in keyof typeof columns]: (typeof columns)[K]['_']['data'] | null }): ClientSearchResult => ({
+      id: client.id!,
+      name: client.name!,
       email: client.email,
       phone: client.phone,
       instagramHandle: client.instagram_handle,
       preferredContact: client.preferred_contact,
       totalOrders: client.total_orders || 0,
-      totalSpent: client.total_spent || '0',
+      totalSpent: String(client.total_spent ?? 0),
       lastOrderDate: client.last_order_date,
-    }));
+    });
+
+    if (!query || query.trim().length < 2) {
+      // For very short queries, return recent clients
+      const data = await db.select(columns).from(clients)
+        .orderBy(sql`${clients.last_order_date} desc nulls last`)
+        .limit(limit);
+      return data.map(toResult);
+    }
+
+    const searchTerm = query.trim().toLowerCase();
+    const pattern = `%${searchTerm.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+
+    // Search across name, email, and phone
+    const data = await db.select(columns).from(clients)
+      .where(or(ilike(clients.name, pattern), ilike(clients.email, pattern), ilike(clients.phone, pattern)))
+      .orderBy(sql`${clients.total_orders} desc nulls first`)
+      .limit(limit);
+
+    return data.map(toResult);
   } catch (error) {
     console.error('Error searching clients:', error);
     throw error;
@@ -337,21 +287,8 @@ export async function searchClients(
  */
 export async function getClientById(clientId: string): Promise<Client | null> {
   try {
-    const { data, error } = await (supabaseAdmin as any)
-      .from('clients')
-      .select('*')
-      .eq('id', clientId)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        // Not found
-        return null;
-      }
-      throw new Error(`Failed to fetch client: ${error.message}`);
-    }
-
-    return data as Client;
+    const [row] = await db.select().from(clients).where(eq(clients.id, clientId)).limit(1);
+    return row ?? null;
   } catch (error) {
     console.error('Error fetching client:', error);
     throw error;
@@ -364,30 +301,12 @@ export async function getClientById(clientId: string): Promise<Client | null> {
 export async function deleteClient(clientId: string): Promise<{ success: boolean; error?: string }> {
   try {
     // Check if client has orders
-    const { data: orders, error: ordersError } = await supabaseAdmin
-      .from('orders')
-      .select('id')
-      .eq('client_id', clientId)
-      .limit(1);
-
-    if (ordersError) {
-      return { success: false, error: `Failed to check orders: ${ordersError.message}` };
-    }
-
-    if (orders && orders.length > 0) {
+    const existing = await db.select({ id: orders.id }).from(orders).where(eq(orders.client_id, clientId)).limit(1);
+    if (existing.length > 0) {
       return { success: false, error: 'Cannot delete client with existing orders' };
     }
 
-    // Delete client
-    const { error: deleteError } = await (supabaseAdmin as any)
-      .from('clients')
-      .delete()
-      .eq('id', clientId);
-
-    if (deleteError) {
-      return { success: false, error: `Failed to delete client: ${deleteError.message}` };
-    }
-
+    await db.delete(clients).where(eq(clients.id, clientId));
     return { success: true };
   } catch (error) {
     console.error('Error deleting client:', error);

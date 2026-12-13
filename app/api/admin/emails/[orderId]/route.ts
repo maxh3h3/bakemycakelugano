@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { db, order_emails, orders } from '@/lib/db';
 
 export async function GET(
   _req: NextRequest,
@@ -11,22 +12,21 @@ export async function GET(
 
   const { orderId } = await params;
 
-  const [emailsRes, orderRes] = await Promise.all([
-    supabaseAdmin
-      .from('order_emails')
-      .select('id, direction, from_email, to_email, subject, body_text, body_html, message_id, in_reply_to, email_date, created_at')
-      .eq('order_id', orderId)
-      .is('hidden_at', null)
-      .order('email_date', { ascending: true, nullsFirst: false }),
-    supabaseAdmin
-      .from('orders')
-      .select('*, order_items(*), clients(*)')
-      .eq('id', orderId)
-      .single(),
-  ]);
-
-  if (emailsRes.error) return NextResponse.json({ error: emailsRes.error.message }, { status: 500 });
-  if (orderRes.error) return NextResponse.json({ error: orderRes.error.message }, { status: 500 });
-
-  return NextResponse.json({ emails: emailsRes.data, order: orderRes.data });
+  try {
+    const [emails, order] = await Promise.all([
+      db.select({
+        id: order_emails.id, direction: order_emails.direction, from_email: order_emails.from_email,
+        to_email: order_emails.to_email, subject: order_emails.subject, body_text: order_emails.body_text,
+        body_html: order_emails.body_html, message_id: order_emails.message_id, in_reply_to: order_emails.in_reply_to,
+        email_date: order_emails.email_date, created_at: order_emails.created_at,
+      }).from(order_emails)
+        .where(and(eq(order_emails.order_id, orderId), isNull(order_emails.hidden_at)))
+        .orderBy(sql`${order_emails.email_date} asc nulls last`),
+      db.query.orders.findFirst({ where: eq(orders.id, orderId), with: { order_items: true, clients: true } }),
+    ]);
+    if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 500 });
+    return NextResponse.json({ emails, order });
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
 }

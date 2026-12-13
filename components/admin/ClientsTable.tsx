@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Client } from '@/lib/db/schema';
+import type { Client } from '@/lib/clients/types';
 import t from '@/lib/admin-translations-extended';
 import { Mail, Phone, MessageCircle, Camera, User, ChevronDown, Users, Briefcase } from 'lucide-react';
 

@@ -1,12 +1,13 @@
 import { redirect } from 'next/navigation';
 import { validateSession, getUserRole } from '@/lib/auth/session';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, asc, gte, isNull, lte, ne, or } from 'drizzle-orm';
+import { db, order_items } from '@/lib/db';
 import AdminHeader from '@/components/admin/AdminHeader';
 import ProductionView from '@/components/admin/ProductionView';
-import type { Database } from '@/lib/supabase/types';
+import type { OrderItemRow } from '@/lib/db/rows';
 import { formatDateForDB } from '@/lib/utils';
 
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
+type OrderItem = OrderItemRow;
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -37,21 +38,17 @@ export default async function AdminProductionPage() {
   // NO JOIN - This is the whole point of denormalization!
   // Exclude immediate sales (walk-in shelf sales fulfilled immediately)
   // Include NULL delivery_type for backward compatibility with old website orders
-  const { data, error } = await supabaseAdmin
-    .from('order_items')
-    .select('*')
-    .gte('delivery_date', formatDateForDB(startOfWeek))
-    .lte('delivery_date', formatDateForDB(endOfWeek))
-    .or('delivery_type.is.null,delivery_type.neq.immediate') // Include NULL or non-immediate
-    .order('delivery_date', { ascending: true })
-    .order('order_number', { ascending: true })
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    console.error('Error fetching production items:', error);
-  }
-
-  const items = (data || []) as OrderItem[];
+  const items: OrderItem[] = await db.select().from(order_items)
+    .where(and(
+      gte(order_items.delivery_date, formatDateForDB(startOfWeek)),
+      lte(order_items.delivery_date, formatDateForDB(endOfWeek)),
+      or(isNull(order_items.delivery_type), ne(order_items.delivery_type, 'immediate')), // Include NULL or non-immediate
+    ))
+    .orderBy(asc(order_items.delivery_date), asc(order_items.order_number), asc(order_items.created_at))
+    .catch((error) => {
+      console.error('Error fetching production items:', error);
+      return [];
+    });
 
   return (
     <div className="min-h-screen bg-cream-50">

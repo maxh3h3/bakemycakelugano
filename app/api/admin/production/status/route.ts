@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
-import type { Database } from '@/lib/supabase/types';
+import { eq } from 'drizzle-orm';
+import { db, order_items } from '@/lib/db';
+import type { NewOrderItemRow } from '@/lib/db/rows';
 import { emitStatusUpdateEvent } from '@/lib/events/production-events';
 
 export async function PATCH(request: NextRequest) {
@@ -38,7 +39,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Update timestamps based on status
-    const updateData: Database['public']['Tables']['order_items']['Update'] = {
+    const updateData: Partial<NewOrderItemRow> = {
       production_status: status,
       updated_at: new Date().toISOString(),
     };
@@ -54,20 +55,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Update the item
-    const { data, error } = await (supabaseAdmin
-      .from('order_items') as any)
-      .update(updateData)
-      .eq('id', itemId)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating item status:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to update item status' },
-        { status: 500 }
-      );
-    }
+    const [data] = await db.update(order_items).set(updateData).where(eq(order_items.id, itemId)).returning();
 
     if (!data) {
       return NextResponse.json(
@@ -80,7 +68,7 @@ export async function PATCH(request: NextRequest) {
     try {
       emitStatusUpdateEvent({
         itemId: data.id,
-        orderId: data.order_id,
+        orderId: data.order_id ?? '',
         orderNumber: data.order_number || '',
         oldStatus: body.oldStatus || 'unknown',
         newStatus: status,

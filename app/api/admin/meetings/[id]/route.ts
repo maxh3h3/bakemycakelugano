@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, meetings } from '@/lib/db';
 
 // DELETE meeting
 export async function DELETE(
@@ -13,18 +14,7 @@ export async function DELETE(
 
     const { id } = await params;
 
-    const { error } = await supabaseAdmin
-      .from('meetings')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      console.error('Error deleting meeting:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to delete meeting' },
-        { status: 500 }
-      );
-    }
+    await db.delete(meetings).where(eq(meetings.id, id));
 
     return NextResponse.json({
       success: true,
@@ -52,7 +42,7 @@ export async function PATCH(
     const body = await request.json();
     const { meeting_date, meeting_time, client_id } = body;
 
-    const updateData: Record<string, string | null> = {
+    const updateData: Partial<typeof meetings.$inferInsert> = {
       updated_at: new Date().toISOString(),
     };
 
@@ -60,20 +50,7 @@ export async function PATCH(
     if (meeting_time !== undefined) updateData.meeting_time = meeting_time;
     if (client_id !== undefined) updateData.client_id = client_id;
 
-    const { data: meeting, error } = await (supabaseAdmin as any)
-      .from('meetings')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating meeting:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to update meeting' },
-        { status: 500 }
-      );
-    }
+    const [meeting] = await db.update(meetings).set(updateData).where(eq(meetings.id, id)).returning();
 
     return NextResponse.json({
       success: true,

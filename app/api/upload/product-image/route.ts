@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { fileUrl, putObject } from '@/lib/storage/r2';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
 
 export async function POST(request: NextRequest) {
@@ -38,39 +38,29 @@ export async function POST(request: NextRequest) {
     // Generate unique filename
     const timestamp = Date.now();
     const randomString = Math.random().toString(36).substring(2, 10);
-    const fileExtension = file.name.split('.').pop();
+    const fileExtension = ({ 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[file.type];
     const fileName = `product-${timestamp}-${randomString}.${fileExtension}`;
 
     // Convert file to buffer
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Upload to Supabase Storage
-    const { data, error } = await supabaseAdmin.storage
-      .from('order-items')
-      .upload(fileName, buffer, {
-        contentType: file.type,
-        cacheControl: '3600',
-        upsert: false,
-      });
-
-    if (error) {
-      console.error('Supabase storage error:', error);
+    // Upload to R2 (private); the app serves it through /api/files
+    const key = `order-items/${fileName}`;
+    try {
+      await putObject(key, buffer, file.type);
+    } catch (error) {
+      console.error('R2 upload error:', error);
       return NextResponse.json(
-        { success: false, error: `Failed to upload image: ${error.message}` },
+        { success: false, error: `Failed to upload image: ${(error as Error).message}` },
         { status: 500 }
       );
     }
 
-    // Get public URL
-    const { data: urlData } = supabaseAdmin.storage
-      .from('order-items')
-      .getPublicUrl(fileName);
-
     return NextResponse.json(
       {
         success: true,
-        url: urlData.publicUrl,
+        url: fileUrl(key),
         fileName: fileName,
       },
       { status: 200 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { desc } from 'drizzle-orm';
+import { db, financial_transactions } from '@/lib/db';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
 import {
   TOKU_RAMEN_CLIENT_ID,
@@ -66,20 +67,10 @@ export async function GET(request: NextRequest) {
     const fourWeeksAgoStr = fourWeeksAgo.toISOString().split('T')[0];
 
     // Fetch all financial transactions
-    const { data: transactions, error } = await supabaseAdmin
-      .from('financial_transactions')
-      .select('*')
-      .order('date', { ascending: false });
+    const transactions = await db.select().from(financial_transactions).orderBy(desc(financial_transactions.date));
 
-    if (error) {
-      console.error('Error fetching transactions:', error);
-      return NextResponse.json(
-        { error: 'Failed to fetch financial data' },
-        { status: 500 }
-      );
-    }
-
-    const allTransactions: FinancialTransaction[] = (transactions || []) as FinancialTransaction[];
+    // amount is a number at runtime; parseFloat below accepts it
+    const allTransactions = transactions as unknown as FinancialTransaction[];
 
     // Helper function to calculate totals
     const calculateTotals = (items: FinancialTransaction[], startDate: string, endDate: string) => {

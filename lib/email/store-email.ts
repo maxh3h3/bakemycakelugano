@@ -1,4 +1,6 @@
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { inArray } from 'drizzle-orm';
+import { db, order_emails } from '@/lib/db';
+import { isUniqueViolation } from '@/lib/db/errors';
 import { sendTelegramMessage } from '@/lib/telegram/client';
 import type { FetchedEmail } from './imap-client';
 
@@ -6,12 +8,9 @@ import type { FetchedEmail } from './imap-client';
 export async function knownMessageIds(messageIds: string[]): Promise<Set<string>> {
   const known = new Set<string>();
   for (let i = 0; i < messageIds.length; i += 100) {
-    const { data, error } = await (supabaseAdmin as any)
-      .from('order_emails')
-      .select('message_id')
-      .in('message_id', messageIds.slice(i, i + 100));
-    if (error) throw new Error(`[store-email] known ids lookup failed: ${error.message}`);
-    for (const row of data ?? []) known.add(row.message_id);
+    const rows = await db.select({ message_id: order_emails.message_id }).from(order_emails)
+      .where(inArray(order_emails.message_id, messageIds.slice(i, i + 100)));
+    for (const row of rows) if (row.message_id) known.add(row.message_id);
   }
   return known;
 }
@@ -23,23 +22,23 @@ const NOTIFY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  * emails from the last 24 h, so catch-ups and backfills stay quiet.
  */
 export async function storeEmail(email: FetchedEmail): Promise<'stored' | 'duplicate' | 'error'> {
-  const { error } = await supabaseAdmin.from('order_emails').insert({
-    direction: email.direction,
-    from_email: email.from,
-    to_email: email.to,
-    subject: email.subject,
-    body_text: email.textBody,
-    body_html: email.htmlBody,
-    message_id: email.messageId,
-    in_reply_to: email.inReplyTo,
-    email_date: email.date.toISOString(),
-    order_id: null,
-    attachments: email.attachments ?? [],
-  } as any);
-
-  if (error) {
-    if (error.code === '23505') return 'duplicate';
-    console.error('[store-email] Insert failed:', error.message);
+  try {
+    await db.insert(order_emails).values({
+      direction: email.direction,
+      from_email: email.from,
+      to_email: email.to,
+      subject: email.subject,
+      body_text: email.textBody,
+      body_html: email.htmlBody,
+      message_id: email.messageId,
+      in_reply_to: email.inReplyTo,
+      email_date: email.date.toISOString(),
+      order_id: null,
+      attachments: email.attachments ?? [],
+    });
+  } catch (error: any) {
+    if (isUniqueViolation(error)) return 'duplicate';
+    console.error('[store-email] Insert failed:', error?.cause?.message ?? error?.message);
     return 'error';
   }
 

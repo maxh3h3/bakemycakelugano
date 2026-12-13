@@ -8,11 +8,11 @@ import {
   type ConfirmationItem,
   type ConfirmationLanguage,
 } from '@/lib/orders/confirmation-text';
-import type { Database } from '@/lib/supabase/types';
+import type { ClientRow, OrderItemRow, OrderRow } from '@/lib/db/rows';
 
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type Client = Database['public']['Tables']['clients']['Row'];
+type Order = OrderRow;
+type OrderItem = OrderItemRow;
+type Client = ClientRow;
 
 interface OrderWithItems extends Order {
   order_items: OrderItem[];

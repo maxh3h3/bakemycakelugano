@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, b2b_prospects } from '@/lib/db';
 
 // ⚠️ TEMPORARY B2B prospects CRM — see migration 045.
 
@@ -26,7 +27,7 @@ export async function PATCH(
       );
     }
 
-    const updateData: Record<string, unknown> = {
+    const updateData: Partial<typeof b2b_prospects.$inferInsert> = {
       updated_at: new Date().toISOString(),
     };
     if (name !== undefined) updateData.name = name;
@@ -36,20 +37,7 @@ export async function PATCH(
         reviews_count === '' || reviews_count === null ? null : Number(reviews_count);
     if (status !== undefined) updateData.status = status;
 
-    const { data: prospect, error } = await (supabaseAdmin as any)
-      .from('b2b_prospects')
-      .update(updateData)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error updating prospect:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to update prospect' },
-        { status: 500 }
-      );
-    }
+    const [prospect] = await db.update(b2b_prospects).set(updateData).where(eq(b2b_prospects.id, id)).returning();
 
     return NextResponse.json({ success: true, prospect });
   } catch (error) {
@@ -72,15 +60,7 @@ export async function DELETE(
 
     const { id } = await params;
 
-    const { error } = await supabaseAdmin.from('b2b_prospects').delete().eq('id', id);
-
-    if (error) {
-      console.error('Error deleting prospect:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to delete prospect' },
-        { status: 500 }
-      );
-    }
+    await db.delete(b2b_prospects).where(eq(b2b_prospects.id, id));
 
     return NextResponse.json({ success: true });
   } catch (error) {

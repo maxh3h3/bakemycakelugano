@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { asc, eq } from 'drizzle-orm';
+import { db, orders, order_items } from '@/lib/db';
+import { recalcOrderTotal } from '@/lib/orders/totals';
 import { emitItemAddedEvent } from '@/lib/events/production-events';
 
 // Get all items for an order
@@ -15,23 +17,13 @@ export async function GET(
     const { id: orderId } = await params;
 
     // Fetch all items for the order
-    const { data: items, error } = await supabaseAdmin
-      .from('order_items')
-      .select('*')
-      .eq('order_id', orderId)
-      .order('created_at', { ascending: true });
-
-    if (error) {
-      console.error('Error fetching order items:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch order items' },
-        { status: 500 }
-      );
-    }
+    const items = await db.select().from(order_items)
+      .where(eq(order_items.order_id, orderId))
+      .orderBy(asc(order_items.created_at));
 
     return NextResponse.json({
       success: true,
-      items: items || [],
+      items,
     });
   } catch (error) {
     console.error('Error in order items fetch:', error);
@@ -78,23 +70,21 @@ export async function POST(
     }
 
     // Fetch order to get order_number, delivery_date, delivery_type, and delivery_time
-    const { data: order, error: orderError } = await supabaseAdmin
-      .from('orders')
-      .select('order_number, delivery_date, delivery_type, delivery_time, delivery_fee, customer_notes')
-      .eq('id', orderId)
-      .single() as { data: { order_number: string | null; delivery_date: string | null; delivery_type: string | null; delivery_time: string | null; delivery_fee: string | number | null } | null; error: any };
+    const [order] = await db.select({
+      order_number: orders.order_number, delivery_date: orders.delivery_date, delivery_type: orders.delivery_type,
+      delivery_time: orders.delivery_time, customer_notes: orders.customer_notes,
+    }).from(orders).where(eq(orders.id, orderId)).limit(1);
 
-    if (orderError || !order) {
+    if (!order) {
       return NextResponse.json(
         { success: false, error: 'Order not found' },
         { status: 404 }
       );
     }
 
-    // Create the new order item
-    const { data: item, error } = await supabaseAdmin
-      .from('order_items')
-      .insert({
+    // Add the item and bring the order total up to date (items + delivery fee)
+    const item = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(order_items).values({
         order_id: orderId,
         order_number: order.order_number, // Denormalized for production view
         delivery_type: order.delivery_type, // Denormalized for filtering immediate sales
@@ -111,46 +101,19 @@ export async function POST(
         writing_on_cake,
         internal_decoration_notes,
         staff_notes,
-        customer_notes: (order as any).customer_notes || null,
+        customer_notes: order.customer_notes || null,
         weight_kg,
         diameter_cm,
         production_status: 'new',
-      } as any)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error adding order item:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to add order item' },
-        { status: 500 }
-      );
-    }
-
-    // Recalculate order total (items subtotal + delivery fee)
-    const { data: allItems } = await supabaseAdmin
-      .from('order_items')
-      .select('subtotal')
-      .eq('order_id', orderId) as { data: Array<{ subtotal: number }> | null };
-
-    if (allItems) {
-      const itemsSubtotal = allItems.reduce((sum, i) => sum + parseFloat(i.subtotal.toString()), 0);
-      const deliveryFee = parseFloat(String((order as any).delivery_fee || '0')) || 0;
-      const newTotal = Math.round((itemsSubtotal + deliveryFee) * 100) / 100;
-
-      await (supabaseAdmin as any)
-        .from('orders')
-        .update({
-          total_amount: newTotal,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', orderId);
-    }
+      }).returning();
+      await recalcOrderTotal(orderId, tx);
+      return created;
+    });
 
     // Emit SSE event for real-time updates to production view
     try {
       emitItemAddedEvent({
-        itemId: (item as any).id,
+        itemId: item.id,
         orderId: orderId,
         orderNumber: order.order_number || '',
         productName: product_name,

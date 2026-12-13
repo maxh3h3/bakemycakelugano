@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe/server';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, orders, order_items, checkout_attempts } from '@/lib/db';
+import { isUniqueViolation } from '@/lib/db/errors';
 import { client as sanityClient } from '@/lib/sanity/client';
 import { urlFor } from '@/lib/sanity/image-url';
 import { resend, emailConfig } from '@/lib/resend/client';
@@ -203,55 +205,13 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
         }
       : null;
 
-    // Create order in Supabase
-    const { data: order, error: orderError } = await supabaseAdmin
-      .from('orders')
-      .insert({
-        stripe_session_id: session.id,
-        stripe_payment_intent_id: session.payment_intent as string || null,
-        client_id: clientId,
-        paid: isPaid,
-        payment_method: 'stripe',
-        channel: 'website',
-        order_number: orderNumber,
-        total_amount: totalAmount,
-        delivery_fee: deliveryFee,
-        currency: 'chf',
-        delivery_type: metadata.deliveryType || null,
-        delivery_date: metadata.deliveryDate || null,
-        delivery_time: metadata.deliveryTime || null,
-        delivery_address: deliveryAddress,
-        customer_notes: metadata.specialInstructions || null,
-      } as any)
-      .select()
-      .single();
-
-    if (orderError) {
-      throw new Error(`Failed to create order: ${orderError.message}`);
-    }
-
-    console.log('Order created:', (order as any).id);
-
-    // Update client stats
-    if (clientId) {
-      try {
-        await updateClientStats(clientId);
-        console.log('Client stats updated');
-      } catch (statsError) {
-        console.error('Failed to update client stats:', statsError);
-        // Non-critical error, continue
-      }
-    }
-
-    // Fetch product images from Sanity for all catalog items
+    // Product images from Sanity for all catalog items
     const catalogProductIds = orderItems
       .map((item: any) => item.productId)
       .filter(Boolean) as string[];
     const productImageMap = await fetchProductImageUrls(catalogProductIds);
 
-    // Create order items
     const orderItemsData = orderItems.map((item: any) => ({
-      order_id: (order as any).id,
       order_number: orderNumber,
       delivery_type: metadata.deliveryType || null,
       delivery_date: metadata.deliveryDate || null,
@@ -270,12 +230,52 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
       production_status: 'new',
     }));
 
-    const { error: itemsError } = await supabaseAdmin
-      .from('order_items')
-      .insert(orderItemsData as any);
+    // Order and items in one transaction. stripe_session_id is unique, so a
+    // retried webhook for a session we already stored stops here.
+    let order;
+    try {
+      order = await db.transaction(async (tx) => {
+        const [created] = await tx.insert(orders).values({
+          stripe_session_id: session.id,
+          stripe_payment_intent_id: session.payment_intent as string || null,
+          client_id: clientId,
+          paid: isPaid,
+          payment_method: 'stripe',
+          channel: 'website',
+          order_number: orderNumber,
+          total_amount: totalAmount,
+          delivery_fee: deliveryFee,
+          currency: 'chf',
+          delivery_type: metadata.deliveryType || null,
+          delivery_date: metadata.deliveryDate || null,
+          delivery_time: metadata.deliveryTime || null,
+          delivery_address: deliveryAddress,
+          customer_notes: metadata.specialInstructions || null,
+        }).returning();
+        if (orderItemsData.length) {
+          await tx.insert(order_items).values(orderItemsData.map((item: any) => ({ ...item, order_id: created.id })));
+        }
+        return created;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        console.log(`Session ${session.id} already has an order (webhook retry) — skipped`);
+        return;
+      }
+      throw error;
+    }
 
-    if (itemsError) {
-      throw new Error(`Failed to create order items: ${itemsError.message}`);
+    console.log('Order created:', order.id);
+
+    // Update client stats
+    if (clientId) {
+      try {
+        await updateClientStats(clientId);
+        console.log('Client stats updated');
+      } catch (statsError) {
+        console.error('Failed to update client stats:', statsError);
+        // Non-critical error, continue
+      }
     }
 
     console.log(`Created ${orderItemsData.length} order items`);
@@ -284,15 +284,15 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     if (isPaid) {
       try {
         await createRevenueFromOrder({
-          orderId: (order as any).id,
-          orderNumber: (order as any).order_number,
+          orderId: order.id,
+          orderNumber: order.order_number,
           customerName: metadata.customerName,
           totalAmount: totalAmount.toString(),
           currency: 'CHF',
           clientId: clientId,
           paymentMethod: 'card', // Stripe payment
           channel: 'website',
-          createdAt: (order as any).created_at,
+          createdAt: order.created_at ?? new Date().toISOString(),
         });
         console.log('Revenue transaction created for order');
       } catch (revenueError) {
@@ -345,21 +345,10 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
 
     // Mark checkout attempt as converted
     try {
-      const { error: attemptError } = await (supabaseAdmin
-        .from('checkout_attempts') as any)
-        .update({
-          converted: true,
-          order_id: (order as any).id,
-          converted_at: new Date().toISOString(),
-        })
-        .eq('stripe_session_id', session.id);
-
-      if (attemptError) {
-        console.error('Failed to update checkout attempt:', attemptError);
-        // Don't throw - order is already created, this is just analytics
-      } else {
-        console.log('Checkout attempt marked as converted:', session.id);
-      }
+      await db.update(checkout_attempts)
+        .set({ converted: true, order_id: order.id, converted_at: new Date().toISOString() })
+        .where(eq(checkout_attempts.stripe_session_id, session.id));
+      console.log('Checkout attempt marked as converted:', session.id);
     } catch (attemptError) {
       console.error('Error updating checkout attempt:', attemptError);
       // Don't throw - order creation succeeded, analytics update is not critical
@@ -369,7 +358,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     try {
       const customerEmail = generateCustomerConfirmationEmail({
         customerName: metadata.customerName,
-        orderNumber: (order as any).order_number || (order as any).id.slice(0, 8).toUpperCase(),
+        orderNumber: order.order_number || order.id.slice(0, 8).toUpperCase(),
         orderItems: orderItemsData,
         totalAmount,
         deliveryType: metadata.deliveryType,
@@ -401,7 +390,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     // Send notification to bakery owners (both email addresses in one request)
     try {
       const ownerEmail = generateOwnerNotificationEmail({
-        orderNumber: (order as any).order_number || (order as any).id.slice(0, 8).toUpperCase(),
+        orderNumber: order.order_number || order.id.slice(0, 8).toUpperCase(),
         customerName: metadata.customerName,
         customerEmail: metadata.customerEmail,
         customerPhone: metadata.customerPhone || null,
@@ -431,7 +420,7 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     // Send Telegram notification to owner
     try {
       const telegramMessage = generateOrderNotificationMessage({
-        orderNumber: (order as any).order_number || (order as any).id.slice(0, 8).toUpperCase(),
+        orderNumber: order.order_number || order.id.slice(0, 8).toUpperCase(),
         customerName: metadata.customerName,
         customerEmail: metadata.customerEmail,
         customerPhone: metadata.customerPhone || null,
@@ -458,8 +447,8 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     // Emit SSE event for real-time production view updates
     try {
       emitNewOrderEvent({
-        orderId: (order as any).id,
-        orderNumber: (order as any).order_number || (order as any).id.slice(0, 8).toUpperCase(),
+        orderId: order.id,
+        orderNumber: order.order_number || order.id.slice(0, 8).toUpperCase(),
         deliveryDate: metadata.deliveryDate || '',
         itemCount: orderItemsData.length,
       });
@@ -480,30 +469,20 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
 
   try {
     // Fetch the order first to get details for revenue transaction
-    const { data: order, error: fetchError } = await (supabaseAdmin
-      .from('orders') as any)
-      .select('*')
-      .eq('stripe_payment_intent_id', paymentIntent.id)
-      .single();
+    const order = await db.query.orders.findFirst({
+      where: eq(orders.stripe_payment_intent_id, paymentIntent.id),
+      with: { clients: { columns: { name: true } } },
+    });
 
-    if (fetchError || !order) {
-      console.error('Failed to fetch order:', fetchError);
+    if (!order) {
+      console.error('Failed to fetch order: none for payment intent', paymentIntent.id);
       return;
     }
 
     // Mark order as paid
-    const { error } = await (supabaseAdmin
-      .from('orders') as any)
-      .update({
-        paid: true,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('stripe_payment_intent_id', paymentIntent.id);
-
-    if (error) {
-      console.error('Failed to update order payment status:', error);
-      return;
-    }
+    await db.update(orders)
+      .set({ paid: true, updated_at: new Date().toISOString() })
+      .where(eq(orders.stripe_payment_intent_id, paymentIntent.id));
 
     console.log('Order marked as paid');
 
@@ -512,13 +491,13 @@ async function handlePaymentIntentSucceeded(paymentIntent: Stripe.PaymentIntent)
       await createRevenueFromOrder({
         orderId: order.id,
         orderNumber: order.order_number,
-        customerName: order.customer_name,
-        totalAmount: order.total_amount,
-        currency: order.currency,
+        customerName: order.clients?.name || 'Неизвестный клиент',
+        totalAmount: String(order.total_amount),
+        currency: order.currency ?? 'CHF',
         clientId: order.client_id,
         paymentMethod: order.payment_method || 'card',
         channel: order.channel || 'website',
-        createdAt: order.created_at,
+        createdAt: order.created_at ?? new Date().toISOString(),
       });
       console.log('Revenue transaction created for payment intent');
     } catch (revenueError) {

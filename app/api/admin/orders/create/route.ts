@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, clients } from '@/lib/db';
 import { validateDeliveryAddress } from '@/lib/schemas/delivery';
 import { findOrCreateClient } from '@/lib/clients/utils';
 import { createOrder } from '@/lib/orders/create-order';
@@ -88,13 +89,10 @@ export async function POST(request: NextRequest) {
     
     if (providedClientId) {
       // Verify the provided client exists
-      const { data: existingClient, error: clientError } = await supabaseAdmin
-        .from('clients')
-        .select('id')
-        .eq('id', providedClientId)
-        .single();
+      const [existingClient] = await db.select({ id: clients.id }).from(clients)
+        .where(eq(clients.id, providedClientId)).limit(1);
       
-      if (clientError || !existingClient) {
+      if (!existingClient) {
         return NextResponse.json(
           { success: false, error: 'Provided client_id does not exist' },
           { status: 400 }
@@ -173,7 +171,7 @@ export async function POST(request: NextRequest) {
           clientId: clientId,
           paymentMethod: payment_method || 'cash',
           channel: channel || 'phone',
-          createdAt: (order as any).created_at,
+          createdAt: order.created_at ?? new Date().toISOString(),
         });
         console.log('Revenue transaction created for paid order');
       } catch (revenueError) {

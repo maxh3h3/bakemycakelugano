@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { validateSession } from '@/lib/auth/session';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { desc } from 'drizzle-orm';
+import { db, checkout_attempts } from '@/lib/db';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { getUserRole } from '@/lib/auth/session';
 import { format } from 'date-fns';
@@ -35,16 +36,13 @@ export default async function AdminAnalyticsPage() {
   }
 
   // Fetch all checkout attempts
-  const { data: attempts, error } = await (supabaseAdmin
-    .from('checkout_attempts') as any)
-    .select('*')
-    .order('created_at', { ascending: false });
+  const attempts = await db.select().from(checkout_attempts).orderBy(desc(checkout_attempts.created_at))
+    .catch((error) => {
+      console.error('Error fetching checkout attempts:', error);
+      return [];
+    });
 
-  if (error) {
-    console.error('Error fetching checkout attempts:', error);
-  }
-
-  const checkoutAttempts: CheckoutAttempt[] = attempts || [];
+  const checkoutAttempts = attempts as unknown as CheckoutAttempt[];
 
   // Calculate metrics
   const totalAttempts = checkoutAttempts.length;

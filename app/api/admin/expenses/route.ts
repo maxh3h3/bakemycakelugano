@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, asc, count, desc, eq, getTableColumns, gte, lte, ne, type SQL } from 'drizzle-orm';
+import { db, financial_transactions } from '@/lib/db';
 
 /**
  * GET /api/admin/expenses
@@ -22,45 +23,27 @@ export async function GET(request: NextRequest) {
 
     const offset = (page - 1) * limit;
 
-    // Build query for expense transactions
-    let query = (supabaseAdmin as any)
-      .from('financial_transactions')
-      .select('*', { count: 'exact' })
-      .eq('type', 'expense') // Only get expenses
-      .neq('source_type', 'refund'); // refunds live on their order, not in this editable list
+    const filters: (SQL | undefined)[] = [
+      eq(financial_transactions.type, 'expense'),
+      ne(financial_transactions.source_type, 'refund'), // refunds live on their order, not in this editable list
+      category ? eq(financial_transactions.expense_category, category) : undefined,
+      startDate ? gte(financial_transactions.date, startDate) : undefined,
+      endDate ? lte(financial_transactions.date, endDate) : undefined,
+    ];
 
-    // Apply category filter
-    if (category) {
-      query = query.eq('expense_category', category);
-    }
-
-    // Apply date range filter
-    if (startDate) {
-      query = query.gte('date', startDate);
-    }
-    if (endDate) {
-      query = query.lte('date', endDate);
-    }
-
-    // Apply sorting
-    const ascending = sortOrder === 'asc';
-    query = query.order(sortBy, { ascending });
-
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1);
-
-    const { data, error, count } = await query;
-
-    if (error) {
-      console.error('Error fetching expenses:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch expenses' },
-        { status: 500 }
-      );
-    }
+    // Sort only by a real column
+    const columns = getTableColumns(financial_transactions);
+    const sortColumn = columns[sortBy as keyof typeof columns] ?? financial_transactions.date;
+    const where = and(...filters);
+    const [data, [{ total }]] = await Promise.all([
+      db.select().from(financial_transactions).where(where)
+        .orderBy(sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn))
+        .limit(limit).offset(offset),
+      db.select({ total: count() }).from(financial_transactions).where(where),
+    ]);
 
     // Transform to match old Expense type for backward compatibility
-    const expenses = data?.map((t: any) => ({
+    const expenses = data.map((t) => ({
       id: t.id,
       date: t.date,
       category: t.expense_category,
@@ -75,12 +58,12 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      expenses: expenses || [],
+      expenses,
       pagination: {
         page,
         limit,
-        total: count || 0,
-        totalPages: Math.ceil((count || 0) / limit),
+        total,
+        totalPages: Math.ceil(total / limit),
       },
     });
   } catch (error) {
@@ -138,10 +121,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Create expense transaction
-    const newTransaction = {
+    const newTransaction: typeof financial_transactions.$inferInsert = {
       type: 'expense',
       date,
-      amount: parseFloat(amount).toFixed(2),
+      amount: Math.round(parseFloat(amount) * 100) / 100,
       currency: currency || 'CHF',
       description: description.trim(),
       source_type: 'manual',
@@ -154,19 +137,7 @@ export async function POST(request: NextRequest) {
       created_by_user_id: created_by_user_id || null,
     };
 
-    const { data: transaction, error: createError } = await (supabaseAdmin as any)
-      .from('financial_transactions')
-      .insert(newTransaction)
-      .select()
-      .single();
-
-    if (createError) {
-      console.error('Error creating expense transaction:', createError);
-      return NextResponse.json(
-        { success: false, error: 'Failed to create expense' },
-        { status: 500 }
-      );
-    }
+    const [transaction] = await db.insert(financial_transactions).values(newTransaction).returning();
 
     // Transform back to Expense format for compatibility
     const expense = {

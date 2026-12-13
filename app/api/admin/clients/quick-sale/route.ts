@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, eq, sql } from 'drizzle-orm';
+import { db, clients as clientsTable } from '@/lib/db';
 
 /**
  * GET /api/admin/clients/quick-sale
@@ -12,22 +13,13 @@ export async function GET() {
     const auth = await requireAdminRole(['owner']);
     if (auth instanceof NextResponse) return auth;
 
-    const { data, error } = await (supabaseAdmin as any)
-      .from('clients')
-      .select('id, name, price_list')
-      .eq('client_type', 'business')
-      .neq('price_list', '[]')
-      .order('total_orders', { ascending: false, nullsFirst: false });
+    const data = await db
+      .select({ id: clientsTable.id, name: clientsTable.name, price_list: clientsTable.price_list })
+      .from(clientsTable)
+      .where(and(eq(clientsTable.client_type, 'business'), sql`${clientsTable.price_list} <> '[]'::jsonb`))
+      .orderBy(sql`${clientsTable.total_orders} desc nulls last`);
 
-    if (error) {
-      console.error('Error fetching quick sale clients:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch clients' },
-        { status: 500 }
-      );
-    }
-
-    const clients = (data || []).map((c: any) => ({
+    const clients = data.map((c) => ({
       id: c.id,
       name: c.name,
       priceList: c.price_list ?? [],

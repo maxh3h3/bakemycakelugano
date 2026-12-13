@@ -1,18 +1,11 @@
 import { redirect } from 'next/navigation';
 import { validateSession, getUserRole } from '@/lib/auth/session';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, asc, gte, lte } from 'drizzle-orm';
+import { orders as ordersTable } from '@/lib/db';
+import { loadOrdersWithItems, type OrderWithItems } from '@/lib/orders/queries';
 import AdminHeader from '@/components/admin/AdminHeader';
 import DeliveryPageTabs from '@/components/admin/DeliveryPageTabs';
-import type { Database } from '@/lib/supabase/types';
-
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type Client = Database['public']['Tables']['clients']['Row'];
-
-export interface OrderWithItems extends Order {
-  order_items: OrderItem[];
-  client: Client | null;
-}
+export type { OrderWithItems };
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -39,17 +32,13 @@ export default async function AdminDeliveryPage() {
   const fromStr = from.toISOString().split('T')[0];
   const toStr = to.toISOString().split('T')[0];
 
-  const { data, error } = await supabaseAdmin
-    .from('orders')
-    .select(`
-      *,
-      order_items(*),
-      client:clients(*)
-    `)
-    .gte('delivery_date', fromStr)
-    .lte('delivery_date', toStr)
-    .order('delivery_date', { ascending: true })
-    .order('created_at', { ascending: true });
+  let data: OrderWithItems[] | null = null;
+  let error: Error | null = null;
+  try {
+    data = await loadOrdersWithItems({ where: and(gte(ordersTable.delivery_date, fromStr), lte(ordersTable.delivery_date, toStr)), orderBy: [asc(ordersTable.delivery_date), asc(ordersTable.created_at)] });
+  } catch (e) {
+    error = e as Error;
+  }
 
   if (error || !data) {
     console.error('Error fetching delivery orders:', error);
@@ -69,7 +58,7 @@ export default async function AdminDeliveryPage() {
   }
 
   // Exclude immediate (walk-in shelf) sales — they have no delivery/pickup
-  const orders = (data as OrderWithItems[]).filter(
+  const orders = data.filter(
     (o) => o.delivery_type !== 'immediate'
   );
 

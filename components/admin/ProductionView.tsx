@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Database } from '@/lib/supabase/types';
+import type { OrderItemRow } from '@/lib/db/rows';
 import OrderItemsModal from './OrderItemsModal';
 import ProductionPrintingModal from './ProductionPrintingModal';
 import Toast from '@/components/ui/Toast';
@@ -10,7 +10,7 @@ import { useProductionSSE } from '@/lib/hooks/useProductionSSE';
 import type { ProductionEvent } from '@/lib/events/production-events';
 import { Printer, Cake, Weight, Circle, Clock, ArrowLeftRight } from 'lucide-react';
 
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
+type OrderItem = OrderItemRow;
 
 interface ProductionViewProps {
   items: OrderItem[];
@@ -112,12 +112,12 @@ export default function ProductionView({ items }: ProductionViewProps) {
     const groups = new Map<string, OrderGroup>();
 
     orderItems.forEach((item) => {
-      const key = item.order_number || item.order_id;
+      const key = item.order_number || item.order_id || item.id;
       
       if (!groups.has(key)) {
         groups.set(key, {
           order_number: item.order_number || 'N/A',
-          order_id: item.order_id,
+          order_id: item.order_id ?? '',
           delivery_date: item.delivery_date || '',
           delivery_time: item.delivery_time || null,
           items: [],

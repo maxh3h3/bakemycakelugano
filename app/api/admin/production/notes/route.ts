@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, order_items } from '@/lib/db';
 import { sendTelegramMessage } from '@/lib/telegram/client';
 import { generateStaffNoteMessage } from '@/lib/telegram/templates/staff-note-notification';
 
@@ -20,13 +21,14 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Fetch current item to get existing notes and order details for the Telegram message
-    const { data: item, error: fetchError } = await (supabaseAdmin
-      .from('order_items') as any)
-      .select('id, order_number, staff_notes, product_name, quantity, weight_kg, flavour_name, writing_on_cake, delivery_date, delivery_type')
-      .eq('id', itemId)
-      .single();
+    const [item] = await db.select({
+      id: order_items.id, order_number: order_items.order_number, staff_notes: order_items.staff_notes,
+      product_name: order_items.product_name, quantity: order_items.quantity, weight_kg: order_items.weight_kg,
+      flavour_name: order_items.flavour_name, writing_on_cake: order_items.writing_on_cake,
+      delivery_date: order_items.delivery_date, delivery_type: order_items.delivery_type,
+    }).from(order_items).where(eq(order_items.id, itemId)).limit(1);
 
-    if (fetchError || !item) {
+    if (!item) {
       return NextResponse.json(
         { success: false, error: 'Item not found' },
         { status: 404 }
@@ -45,20 +47,10 @@ export async function PATCH(request: NextRequest) {
       ? `${item.staff_notes}\n${newNoteEntry}`
       : newNoteEntry;
 
-    const { data: updatedItem, error: updateError } = await (supabaseAdmin
-      .from('order_items') as any)
-      .update({ staff_notes: updatedNotes, updated_at: new Date().toISOString() })
-      .eq('id', itemId)
-      .select()
-      .single();
-
-    if (updateError) {
-      console.error('Error updating staff notes:', updateError);
-      return NextResponse.json(
-        { success: false, error: 'Failed to save note' },
-        { status: 500 }
-      );
-    }
+    const [updatedItem] = await db.update(order_items)
+      .set({ staff_notes: updatedNotes, updated_at: new Date().toISOString() })
+      .where(eq(order_items.id, itemId))
+      .returning();
 
     // Fire Telegram notification — non-blocking, failure must not affect the response
     try {

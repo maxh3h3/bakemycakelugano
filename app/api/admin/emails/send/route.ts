@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { db, order_emails } from '@/lib/db';
+import { fileUrl, putObject } from '@/lib/storage/r2';
 import { resend, emailConfig } from '@/lib/resend/client';
 import { appendToSent } from '@/lib/email/imap-client';
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
 
   const incomingAttachments: IncomingAttachment[] = attachments || [];
 
-  // Upload each attachment to Supabase Storage and build Resend payload
+  // Store each attachment in R2 and build the Resend payload
   const storedAttachments: { name: string; contentType: string; size: number; url: string }[] = [];
   const resendAttachments: { filename: string; content: Buffer }[] = [];
 
@@ -36,26 +37,20 @@ export async function POST(request: NextRequest) {
     }
 
     const safeName = att.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const storagePath = `outbound/${Date.now()}_${safeName}`;
+    const key = `email-attachments/outbound/${Date.now()}_${safeName}`;
 
-    const { error: uploadError } = await supabaseAdmin.storage
-      .from('email-attachments')
-      .upload(storagePath, fileBuffer, { contentType: att.contentType, upsert: false });
-
-    if (uploadError) {
-      console.error('[send] Storage upload failed:', uploadError.message);
+    try {
+      await putObject(key, fileBuffer, att.contentType);
+    } catch (uploadError) {
+      console.error('[send] Storage upload failed:', (uploadError as Error).message);
       return NextResponse.json({ error: `Failed to upload ${att.filename}` }, { status: 500 });
     }
-
-    const { data: urlData } = supabaseAdmin.storage
-      .from('email-attachments')
-      .getPublicUrl(storagePath);
 
     storedAttachments.push({
       name: att.filename,
       contentType: att.contentType,
       size: fileBuffer.byteLength,
-      url: urlData.publicUrl,
+      url: fileUrl(key),
     });
 
     resendAttachments.push({ filename: att.filename, content: fileBuffer });
@@ -87,7 +82,7 @@ export async function POST(request: NextRequest) {
 
   // Store first: if the sync saw the Sent copy before this row existed, it
   // would win the message_id and this row (order link, attachments) would fail.
-  const { error: insertError } = await supabaseAdmin.from('order_emails').insert({
+  await db.insert(order_emails).values({
     order_id: orderId || null,
     direction: 'outbound',
     from_email: emailConfig.from,
@@ -95,12 +90,11 @@ export async function POST(request: NextRequest) {
     subject: subject || 'Re: Bake My Cake',
     body_text: body,
     message_id: messageId,
-    resend_id: (sent as any)?.id || null,
+    resend_id: sent?.id || null,
     in_reply_to: inReplyToMessageId || null,
     email_date: new Date().toISOString(),
     attachments: storedAttachments,
-  } as any);
-  if (insertError) console.error('[send] DB insert failed:', insertError.message);
+  }).catch((insertError) => console.error('[send] DB insert failed:', insertError?.cause?.message ?? insertError?.message));
 
   // Append to Infomaniak Sent folder so owner sees it in her mail client
   const sentDate = new Date().toUTCString();

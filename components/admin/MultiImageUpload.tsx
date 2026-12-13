@@ -105,6 +105,7 @@ export default function MultiImageUpload({
           >
             <Image
               src={url}
+              unoptimized={url.startsWith('/api/files/')} // admin-only file: the optimizer can't send the login cookie
               alt="Product image"
               fill
               className="object-contain p-2"

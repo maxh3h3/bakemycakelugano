@@ -1,4 +1,5 @@
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { like } from 'drizzle-orm';
+import { db, orders } from '@/lib/db';
 
 /**
  * Generates a unique order number in the format DD-MM-NN
@@ -18,17 +19,15 @@ export async function generateOrderNumber(deliveryDate: string): Promise<string>
 
   // Fetch ALL orders for this month (not just sorted by string)
   // We need to parse sequential numbers numerically to find the true maximum
-  const { data: monthOrders, error: ordersError } = await (supabaseAdmin
-    .from('orders') as any)
-    .select('order_number')
-    .ilike('order_number', monthPattern);
+  const monthOrders = await db.select({ order_number: orders.order_number }).from(orders)
+    .where(like(orders.order_number, monthPattern));
 
   let nextNum = 1;
   
-  if (monthOrders && !ordersError && monthOrders.length > 0) {
+  if (monthOrders.length > 0) {
     // Extract all sequential numbers and find the maximum numerically
     const sequentialNumbers = monthOrders
-      .map((order: any) => {
+      .map((order) => {
         if (!order.order_number) return 0;
         const parts = order.order_number.split('-');
         const num = parseInt(parts[2]);

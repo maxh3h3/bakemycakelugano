@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { stripe } from '@/lib/stripe/server';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { db, checkout_attempts } from '@/lib/db';
 import { urlFor } from '@/lib/sanity/image-url';
 import type { SanityImageSource } from '@sanity/image-url/lib/types/types';
 import { DeliveryAddressSchema } from '@/lib/schemas/delivery';
@@ -252,9 +252,7 @@ export async function POST(request: NextRequest) {
           }
         : null;
 
-      const { error: attemptError } = await (supabaseAdmin
-        .from('checkout_attempts') as any)
-        .insert({
+      await db.insert(checkout_attempts).values({
           stripe_session_id: session.id,
           customer_email: customerInfo.email,
           customer_name: customerInfo.name,
@@ -269,13 +267,7 @@ export async function POST(request: NextRequest) {
           locale: locale || 'it',
           converted: false, // Will be set to true if payment succeeds
         });
-
-      if (attemptError) {
-        console.error('Failed to create checkout attempt:', attemptError);
-        // Don't fail the checkout - this is for analytics only
-      } else {
-        console.log('Checkout attempt created:', session.id);
-      }
+      console.log('Checkout attempt created:', session.id);
     } catch (attemptError) {
       console.error('Error creating checkout attempt:', attemptError);
       // Don't fail the checkout - user can still proceed to Stripe

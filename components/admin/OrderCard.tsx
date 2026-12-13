@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import OrderItemImageCarousel from '@/components/admin/OrderItemImageCarousel';
 import { format } from 'date-fns';
-import type { Database } from '@/lib/supabase/types';
+import type { ClientRow, OrderItemRow, OrderRow } from '@/lib/db/rows';
 import { formatDeliveryAddress } from '@/lib/schemas/delivery';
 import { parseDateFromDB } from '@/lib/utils';
 import EditOrderModal from '@/components/admin/EditOrderModal';
@@ -13,9 +13,9 @@ import OrderRefund from '@/components/admin/OrderRefund';
 import t from '@/lib/admin-translations-extended';
 import { Edit, ChevronDown, Trash2, Pencil, Paintbrush, FileText, ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react';
 
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type Client = Database['public']['Tables']['clients']['Row'];
+type Order = OrderRow;
+type OrderItem = OrderItemRow;
+type Client = ClientRow;
 
 interface OrderWithItems extends Order {
   order_items: OrderItem[];
@@ -364,7 +364,7 @@ export default function OrderCard({ order: initialOrder, onUpdate }: OrderCardPr
                         <p className={`text-base font-bold ${
                           order.paid ? 'text-green-700' : 'text-rose-700'
                         }`}>
-                          {isMarkingPaid ? 'Обработка...' : formatCurrency(order.total_amount, order.currency)}
+                          {isMarkingPaid ? 'Обработка...' : formatCurrency(order.total_amount, order.currency ?? undefined)}
                         </p>
                       </div>
 
@@ -632,7 +632,7 @@ export default function OrderCard({ order: initialOrder, onUpdate }: OrderCardPr
                 <p className={`text-xl font-bold ${
                   order.paid ? 'text-green-700' : 'text-rose-700'
                 }`}>
-                  {isMarkingPaid ? 'Обработка...' : formatCurrency(order.total_amount, order.currency)}
+                  {isMarkingPaid ? 'Обработка...' : formatCurrency(order.total_amount, order.currency ?? undefined)}
                 </p>
               </div>
 
@@ -844,7 +844,7 @@ export default function OrderCard({ order: initialOrder, onUpdate }: OrderCardPr
                       <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
                         <div className="bg-cream-50 border-2 border-cream-300 rounded-xl px-3 sm:px-4 md:px-6 py-2 sm:py-2.5 md:py-3 text-right flex-1 sm:flex-initial sm:min-w-[120px] md:min-w-[140px]">
                           <p className="text-lg sm:text-xl md:text-2xl font-bold text-brown-600">
-                            {formatCurrency(item.subtotal, order.currency)}
+                            {formatCurrency(item.subtotal, order.currency ?? undefined)}
                           </p>
                         </div>
                       </div>

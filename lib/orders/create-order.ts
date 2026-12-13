@@ -1,4 +1,4 @@
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { db, orders, order_items, type OrderRow } from '@/lib/db';
 import { generateOrderNumber } from '@/lib/order-number-generator';
 import { updateClientStats } from '@/lib/clients/utils';
 import { emitNewOrderEvent } from '@/lib/events/production-events';
@@ -40,44 +40,11 @@ export interface NewOrder {
   isImmediate?: boolean; // shelf sale: no stats update, no production event
 }
 
-export async function createOrder(input: NewOrder): Promise<{ order: any; orderNumber: string }> {
+export async function createOrder(input: NewOrder): Promise<{ order: OrderRow; orderNumber: string }> {
   const orderNumber = await generateOrderNumber(input.deliveryDate);
 
-  const { data: order, error: orderError } = await supabaseAdmin
-    .from('orders')
-    .insert({
-      order_number: orderNumber,
-      client_id: input.clientId,
-      delivery_date: input.deliveryDate,
-      delivery_time: input.deliveryTime || null,
-      delivery_type: input.deliveryType,
-      delivery_address: input.deliveryAddress,
-      customer_notes: input.customerNotes || null,
-      payment_method: input.paymentMethod || null,
-      paid: input.paid,
-      channel: input.channel,
-      total_amount: input.totalAmount,
-      delivery_fee: input.deliveryFee,
-      currency: 'CHF',
-    } as any)
-    .select()
-    .single();
-
-  if (orderError || !order) {
-    throw new Error(`Failed to create order: ${orderError?.message}`);
-  }
-  const orderId = (order as any).id;
-
-  if (!input.isImmediate) {
-    try {
-      await updateClientStats(input.clientId);
-    } catch (statsError) {
-      console.error('Failed to update client stats:', statsError);
-    }
-  }
-
   // Immediate sales are fulfilled from the shelf: items start complete.
-  const itemsData = input.items.map((item) => ({
+  const itemValues = (orderId: string) => input.items.map((item) => ({
     order_id: orderId,
     order_number: orderNumber, // denormalized for the production view
     delivery_type: input.deliveryType,
@@ -101,10 +68,39 @@ export async function createOrder(input: NewOrder): Promise<{ order: any; orderN
     completed_at: input.isImmediate ? new Date().toISOString() : null,
   }));
 
-  const { error: itemsError } = await supabaseAdmin.from('order_items').insert(itemsData as any);
-  if (itemsError) {
-    await supabaseAdmin.from('orders').delete().eq('id', orderId);
-    throw new Error(`Failed to create order items: ${itemsError.message}`);
+  // Order and items in one transaction: either both are written or neither.
+  let order: OrderRow;
+  try {
+    order = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(orders).values({
+        order_number: orderNumber,
+        client_id: input.clientId,
+        delivery_date: input.deliveryDate,
+        delivery_time: input.deliveryTime || null,
+        delivery_type: input.deliveryType,
+        delivery_address: input.deliveryAddress,
+        customer_notes: input.customerNotes || null,
+        payment_method: input.paymentMethod || null,
+        paid: input.paid,
+        channel: input.channel,
+        total_amount: input.totalAmount,
+        delivery_fee: input.deliveryFee,
+        currency: 'CHF',
+      }).returning();
+      if (input.items.length) await tx.insert(order_items).values(itemValues(created.id));
+      return created;
+    });
+  } catch (error: any) {
+    throw new Error(`Failed to create order: ${error?.cause?.message ?? error?.message}`);
+  }
+  const orderId = order.id;
+
+  if (!input.isImmediate) {
+    try {
+      await updateClientStats(input.clientId);
+    } catch (statsError) {
+      console.error('Failed to update client stats:', statsError);
+    }
   }
 
   if (!input.isImmediate) {

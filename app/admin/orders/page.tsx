@@ -1,21 +1,12 @@
 import { redirect } from 'next/navigation';
 import { validateSession, getUserRole } from '@/lib/auth/session';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { desc } from 'drizzle-orm';
+import { orders as ordersTable } from '@/lib/db';
+import { loadOrdersWithItems, type OrderWithItems } from '@/lib/orders/queries';
 import AdminHeader from '@/components/admin/AdminHeader';
 import OrdersViewTabs from '@/components/admin/OrdersViewTabs';
 import CreateOrderButton from '@/components/admin/CreateOrderButton';
 import QuickSaleButton from '@/components/admin/QuickSaleButton';
-import type { Database } from '@/lib/supabase/types';
-
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type Client = Database['public']['Tables']['clients']['Row'];
-
-interface OrderWithItems extends Order {
-  order_items: OrderItem[];
-  client: Client | null;
-}
-
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
@@ -35,14 +26,13 @@ export default async function AdminOrdersPage() {
   }
   
   // Fetch all orders with their items and client info
-  const { data, error } = await supabaseAdmin
-    .from('orders')
-    .select(`
-      *,
-      order_items(*),
-      client:clients(*)
-    `)
-    .order('created_at', { ascending: false });
+  let data: OrderWithItems[] | null = null;
+  let error: Error | null = null;
+  try {
+    data = await loadOrdersWithItems({ orderBy: [desc(ordersTable.created_at)] });
+  } catch (e) {
+    error = e as Error;
+  }
 
   if (error || !data) {
     console.error('Error fetching orders:', error);
@@ -85,7 +75,7 @@ export default async function AdminOrdersPage() {
     );
   }
 
-  const orders = data as OrderWithItems[];
+  const orders = data;
 
   return (
     <div className="min-h-screen bg-cream-50">

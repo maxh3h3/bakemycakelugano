@@ -7,12 +7,12 @@ import MultiImageUpload from '@/components/admin/MultiImageUpload';
 import { formatDateForDB, parseDateFromDB } from '@/lib/utils';
 import t from '@/lib/admin-translations-extended';
 import { X, CheckCircle, ShoppingBag, ChevronLeft, ChevronRight, Check, Plus, Trash2, ChevronDown } from 'lucide-react';
-import type { Database } from '@/lib/supabase/types';
+import type { ClientRow, OrderItemRow, OrderRow } from '@/lib/db/rows';
 import { getFlavours } from '@/lib/sanity/queries';
 
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type DBClient = Database['public']['Tables']['clients']['Row'];
+type Order = OrderRow;
+type OrderItem = OrderItemRow;
+type DBClient = ClientRow;
 
 interface OrderWithItems extends Order {
   order_items: OrderItem[];

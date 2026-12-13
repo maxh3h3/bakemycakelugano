@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { asc } from 'drizzle-orm';
+import { db, meetings as meetingsTable } from '@/lib/db';
 import { findOrCreateClient } from '@/lib/clients/utils';
 
 // GET all meetings
@@ -10,29 +11,10 @@ export async function GET(request: NextRequest) {
     if (auth instanceof NextResponse) return auth;
 
     // Fetch meetings with client details
-    const { data: meetings, error } = await supabaseAdmin
-      .from('meetings')
-      .select(`
-        *,
-        clients (
-          id,
-          name,
-          email,
-          phone,
-          whatsapp,
-          instagram_handle
-        )
-      `)
-      .order('meeting_date', { ascending: true })
-      .order('meeting_time', { ascending: true });
-
-    if (error) {
-      console.error('Error fetching meetings:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch meetings' },
-        { status: 500 }
-      );
-    }
+    const meetings = await db.query.meetings.findMany({
+      with: { clients: { columns: { id: true, name: true, email: true, phone: true, whatsapp: true, instagram_handle: true } } },
+      orderBy: [asc(meetingsTable.meeting_date), asc(meetingsTable.meeting_time)],
+    });
 
     return NextResponse.json({
       success: true,
@@ -101,23 +83,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Create meeting
-    const { data: meeting, error } = await supabaseAdmin
-      .from('meetings')
-      .insert({
-        meeting_date,
-        meeting_time,
-        client_id: finalClientId,
-      } as any)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating meeting:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to create meeting' },
-        { status: 500 }
-      );
-    }
+    const [meeting] = await db.insert(meetingsTable)
+      .values({ meeting_date, meeting_time, client_id: finalClientId })
+      .returning();
 
     return NextResponse.json(
       {

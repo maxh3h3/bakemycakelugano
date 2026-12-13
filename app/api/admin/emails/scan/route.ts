@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, order_emails } from '@/lib/db';
 import { ImapFlow } from 'imapflow';
 
 function getImapClient() {
@@ -39,11 +40,8 @@ export async function POST(request: NextRequest) {
   const { emailId } = await request.json();
   if (!emailId) return NextResponse.json({ error: 'emailId required' }, { status: 400 });
 
-  const { data: emailRow } = await (supabaseAdmin as any)
-    .from('order_emails')
-    .select('id, message_id, direction')
-    .eq('id', emailId)
-    .single();
+  const [emailRow] = await db.select({ id: order_emails.id, message_id: order_emails.message_id, direction: order_emails.direction })
+    .from(order_emails).where(eq(order_emails.id, emailId)).limit(1);
 
   if (!emailRow?.message_id) return NextResponse.json({ attachments: [] });
 
@@ -75,10 +73,7 @@ export async function POST(request: NextRequest) {
 
   // Update the DB row with the found metadata
   if (attachments.length > 0) {
-    await (supabaseAdmin as any)
-      .from('order_emails')
-      .update({ attachments })
-      .eq('id', emailId);
+    await db.update(order_emails).set({ attachments }).where(eq(order_emails.id, emailId));
   }
 
   return NextResponse.json({ attachments, found: attachments.length });

@@ -5,7 +5,9 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import Button from '@/components/ui/Button';
 import { stripe } from '@/lib/stripe/server';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { orders } from '@/lib/db';
+import { loadOrdersWithItems } from '@/lib/orders/queries';
 import { formatDeliveryAddress } from '@/lib/schemas/delivery';
 import { parseDateFromDB } from '@/lib/utils';
 import MetaPurchaseTracker from '@/components/analytics/MetaPurchaseTracker';
@@ -40,19 +42,9 @@ export default async function SuccessPage({ params, searchParams }: SuccessPageP
 
     // Retrieve order from database with client info
     // Note: Order might not exist yet if webhook hasn't processed
-    const { data, error } = await supabaseAdmin
-      .from('orders')
-      .select(`
-        *,
-        order_items (*),
-        client:clients(*)
-      `)
-      .eq('stripe_session_id', session_id)
-      .maybeSingle(); // Use maybeSingle() instead of single() to handle 0 results
+    const [data] = await loadOrdersWithItems({ where: eq(orders.stripe_session_id, session_id), orderBy: [] });
 
-    if (error) {
-      console.error('Error fetching order:', error);
-    } else if (data) {
+    if (data) {
       order = data;
     } else {
       console.log('Order not found yet - webhook may still be processing');

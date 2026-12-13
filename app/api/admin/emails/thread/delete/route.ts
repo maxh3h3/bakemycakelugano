@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { db, order_emails } from '@/lib/db';
 
 // DELETE /api/admin/emails/thread/delete?contact=email@addr
 export async function DELETE(request: NextRequest) {
@@ -12,13 +13,13 @@ export async function DELETE(request: NextRequest) {
 
   // Hide, don't delete: the mailbox sync dedups on the stored rows, so a
   // removed row would be re-imported from INBOX/Sent on the next poll.
-  const { error } = await (supabaseAdmin as any)
-    .from('order_emails')
-    .update({ hidden_at: new Date().toISOString() })
-    .or(`from_email.eq.${contact},to_email.eq.${contact}`)
-    .is('hidden_at', null);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  try {
+    await db.update(order_emails)
+      .set({ hidden_at: new Date().toISOString() })
+      .where(and(or(eq(order_emails.from_email, contact), eq(order_emails.to_email, contact)), isNull(order_emails.hidden_at)));
+  } catch (error) {
+    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  }
 
   return NextResponse.json({ deleted: true });
 }

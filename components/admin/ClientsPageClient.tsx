@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import ClientsTable from '@/components/admin/ClientsTable';
 import ClientDetailModal from '@/components/admin/ClientDetailModal';
 import ClientForm, { type ClientFormData } from '@/components/admin/ClientForm';
-import type { Client } from '@/lib/db/schema';
+import type { Client } from '@/lib/clients/types';
 import t from '@/lib/admin-translations-extended';
 
 export default function ClientsPageClient() {

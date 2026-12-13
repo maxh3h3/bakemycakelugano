@@ -52,6 +52,7 @@ export default function OrderItemImageCarousel({
       >
         <Image
           src={currentUrl}
+          unoptimized={currentUrl.startsWith('/api/files/')} // admin-only file: the optimizer can't send the login cookie
           alt="Order item image"
           fill
           className={imageClassName}
@@ -124,6 +125,7 @@ export default function OrderItemImageCarousel({
           >
             <Image
               src={currentUrl}
+              unoptimized={currentUrl.startsWith('/api/files/')} // admin-only file: the optimizer can't send the login cookie
               alt="Order item image (full size)"
               fill
               className="object-contain"

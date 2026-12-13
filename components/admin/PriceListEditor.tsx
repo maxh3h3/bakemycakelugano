@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { Client } from '@/lib/db/schema';
+import type { Client } from '@/lib/clients/types';
 import type { PriceListItem } from '@/lib/clients/price-list';
 import { Plus, Trash2, Zap } from 'lucide-react';
 

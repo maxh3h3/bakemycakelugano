@@ -16,7 +16,7 @@ export interface ConfirmationOrder {
   delivery_address: any;
   customer_notes: string | null;
   total_amount: number;
-  currency: string;
+  currency: string | null;
 }
 
 export interface ConfirmationItem {
@@ -151,7 +151,7 @@ export function buildConfirmationText(
     lines.push(`  — ${L.noItems}`);
   } else {
     items.forEach((item) => {
-      const price = formatCurrency(item.subtotal, order.currency);
+      const price = formatCurrency(item.subtotal, order.currency ?? undefined);
       lines.push(`• ${item.product_name} × ${item.quantity} ${L.qty} — ${price}`);
       if (item.flavour_name) lines.push(`  ${L.flavour}: ${item.flavour_name}`);
       // Website orders already carry the unit ("1.5 kg", "12 pcs"); manual orders may be a bare number
@@ -170,7 +170,7 @@ export function buildConfirmationText(
   }
 
   lines.push('');
-  lines.push(`💰 ${L.total}: ${formatCurrency(order.total_amount, order.currency)}`);
+  lines.push(`💰 ${L.total}: ${formatCurrency(order.total_amount, order.currency ?? undefined)}`);
   lines.push('');
   lines.push(L.footer);
 

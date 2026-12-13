@@ -53,8 +53,8 @@ export interface EmailAttachment {
   name: string;
   contentType: string;
   size: number;
-  part: string;
-  uid: number;
+  part?: string;                // IMAP location (synced emails only)
+  uid?: number;
   url: string | null;           // null until downloaded to storage
 }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, asc, count, desc, eq, getTableColumns, gte, lte, type SQL } from 'drizzle-orm';
+import { db, financial_transactions } from '@/lib/db';
 
 /**
  * GET /api/admin/transactions
@@ -22,49 +23,31 @@ export async function GET(request: NextRequest) {
 
     const offset = (page - 1) * limit;
 
-    // Build query for all transactions
-    let query = (supabaseAdmin as any)
-      .from('financial_transactions')
-      .select('*', { count: 'exact' });
+    const filters: (SQL | undefined)[] = [
+      type === 'revenue' || type === 'expense' ? eq(financial_transactions.type, type) : undefined,
+      startDate ? gte(financial_transactions.date, startDate) : undefined,
+      endDate ? lte(financial_transactions.date, endDate) : undefined,
+    ];
 
-    // Apply type filter if specified
-    if (type === 'revenue' || type === 'expense') {
-      query = query.eq('type', type);
-    }
-
-    // Apply date range filter
-    if (startDate) {
-      query = query.gte('date', startDate);
-    }
-    if (endDate) {
-      query = query.lte('date', endDate);
-    }
-
-    // Apply sorting
-    const ascending = sortOrder === 'asc';
-    query = query.order(sortBy, { ascending });
-
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1);
-
-    const { data, error, count } = await query;
-
-    if (error) {
-      console.error('Error fetching transactions:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch transactions' },
-        { status: 500 }
-      );
-    }
+    // Sort only by a real column
+    const columns = getTableColumns(financial_transactions);
+    const sortColumn = columns[sortBy as keyof typeof columns] ?? financial_transactions.date;
+    const where = and(...filters);
+    const [data, [{ total }]] = await Promise.all([
+      db.select().from(financial_transactions).where(where)
+        .orderBy(sortOrder === 'asc' ? asc(sortColumn) : desc(sortColumn))
+        .limit(limit).offset(offset),
+      db.select({ total: count() }).from(financial_transactions).where(where),
+    ]);
 
     return NextResponse.json({
       success: true,
-      transactions: data || [],
+      transactions: data,
       pagination: {
         page,
         limit,
-        total: count || 0,
-        totalPages: Math.ceil((count || 0) / limit),
+        total,
+        totalPages: Math.ceil(total / limit),
       },
     });
   } catch (error) {

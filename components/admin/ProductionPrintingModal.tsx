@@ -22,13 +22,13 @@
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
-import type { Database } from '@/lib/supabase/types';
+import type { OrderItemRow } from '@/lib/db/rows';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import { Printer, Download } from 'lucide-react';
 import CookingModePDF from './pdf/CookingModePDF';
 import DecorationModePDF from './pdf/DecorationModePDF';
 
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
+type OrderItem = OrderItemRow;
 
 interface ProductionPrintingModalProps {
   items: OrderItem[];

@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Database } from '@/lib/supabase/types';
+import type { ClientRow, OrderItemRow, OrderRow } from '@/lib/db/rows';
 import OrderCard from './OrderCard';
 import t from '@/lib/admin-translations-extended';
 
-type Order = Database['public']['Tables']['orders']['Row'];
-type OrderItem = Database['public']['Tables']['order_items']['Row'];
-type Client = Database['public']['Tables']['clients']['Row'];
+type Order = OrderRow;
+type OrderItem = OrderItemRow;
+type Client = ClientRow;
 
 interface OrderWithItems extends Order {
   order_items: OrderItem[];

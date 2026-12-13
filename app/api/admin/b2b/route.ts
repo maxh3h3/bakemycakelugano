@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { sql } from 'drizzle-orm';
+import { db, b2b_prospects } from '@/lib/db';
 
 // ⚠️ TEMPORARY B2B prospects CRM — see migration 045.
 
@@ -12,18 +13,7 @@ export async function GET() {
     const auth = await requireAdminRole(['owner']);
     if (auth instanceof NextResponse) return auth;
 
-    const { data: prospects, error } = await supabaseAdmin
-      .from('b2b_prospects')
-      .select('*')
-      .order('reviews_count', { ascending: true, nullsFirst: true });
-
-    if (error) {
-      console.error('Error fetching b2b prospects:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch prospects' },
-        { status: 500 }
-      );
-    }
+    const prospects = await db.select().from(b2b_prospects).orderBy(sql`${b2b_prospects.reviews_count} asc nulls first`);
 
     return NextResponse.json({ success: true, prospects: prospects || [] });
   } catch (error) {
@@ -57,25 +47,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: prospect, error } = await (supabaseAdmin as any)
-      .from('b2b_prospects')
-      .insert({
-        name: name.trim(),
-        address: address ?? null,
-        reviews_count:
-          reviews_count === '' || reviews_count == null ? null : Number(reviews_count),
-        status: status || 'new',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating prospect:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to create prospect' },
-        { status: 500 }
-      );
-    }
+    const [prospect] = await db.insert(b2b_prospects).values({
+      name: name.trim(),
+      address: address ?? null,
+      reviews_count:
+        reviews_count === '' || reviews_count == null ? null : Number(reviews_count),
+      status: status || 'new',
+    }).returning();
 
     return NextResponse.json({ success: true, prospect });
   } catch (error) {

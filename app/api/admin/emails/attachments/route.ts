@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { eq } from 'drizzle-orm';
+import { db, order_emails } from '@/lib/db';
+import { fileUrl, putObject } from '@/lib/storage/r2';
 import { ImapFlow } from 'imapflow';
 import type { AttachmentMeta } from '@/lib/email/imap-client';
 
@@ -24,15 +26,12 @@ export async function POST(request: NextRequest) {
   if (!emailId) return NextResponse.json({ error: 'emailId required' }, { status: 400 });
 
   // Load current attachment metadata
-  const { data: emailRow, error } = await supabaseAdmin
-    .from('order_emails')
-    .select('id, attachments, direction')
-    .eq('id', emailId)
-    .single();
+  const [emailRow] = await db.select({ id: order_emails.id, attachments: order_emails.attachments, direction: order_emails.direction })
+    .from(order_emails).where(eq(order_emails.id, emailId)).limit(1);
 
-  if (error || !emailRow) return NextResponse.json({ error: 'Email not found' }, { status: 404 });
+  if (!emailRow) return NextResponse.json({ error: 'Email not found' }, { status: 404 });
 
-  const metas: AttachmentMeta[] = (emailRow as any).attachments || [];
+  const metas = (emailRow.attachments || []) as AttachmentMeta[];
   const pending = metas.filter(a => !a.url);
 
   if (pending.length === 0) return NextResponse.json({ attachments: metas });
@@ -45,7 +44,7 @@ export async function POST(request: NextRequest) {
 
   try {
     // Attachment uids belong to the folder the email was synced from.
-    const folder = (emailRow as any).direction === 'outbound' ? 'Sent' : 'INBOX';
+    const folder = emailRow.direction === 'outbound' ? 'Sent' : 'INBOX';
     const lock = await client.getMailboxLock(folder);
     try {
       for (const att of pending) {
@@ -59,28 +58,13 @@ export async function POST(request: NextRequest) {
 
           // Sanitize filename
           const safeName = att.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-          const storagePath = `${emailId}/${safeName}`;
-
-          const { error: uploadError } = await supabaseAdmin.storage
-            .from('email-attachments')
-            .upload(storagePath, fileBuffer, {
-              contentType: att.contentType,
-              upsert: true,
-            });
-
-          if (uploadError) {
-            console.error(`[attachments] Upload failed for ${att.name}:`, uploadError.message);
-            continue;
-          }
-
-          const { data: urlData } = supabaseAdmin.storage
-            .from('email-attachments')
-            .getPublicUrl(storagePath);
+          const key = `email-attachments/${emailId}/${safeName}`;
+          await putObject(key, fileBuffer, att.contentType);
 
           const idx = updated.findIndex(a => a.part === att.part && a.uid === att.uid);
-          if (idx !== -1) updated[idx] = { ...updated[idx], url: urlData.publicUrl };
+          if (idx !== -1) updated[idx] = { ...updated[idx], url: fileUrl(key) };
 
-          console.log(`[attachments] Uploaded ${att.name} → ${urlData.publicUrl}`);
+          console.log(`[attachments] Uploaded ${att.name} → ${key}`);
         } catch (err) {
           console.error(`[attachments] Failed to download ${att.name}:`, err);
         }
@@ -93,10 +77,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Persist updated attachment URLs
-  await (supabaseAdmin as any)
-    .from('order_emails')
-    .update({ attachments: updated })
-    .eq('id', emailId);
+  await db.update(order_emails).set({ attachments: updated }).where(eq(order_emails.id, emailId));
 
   return NextResponse.json({ attachments: updated });
 }

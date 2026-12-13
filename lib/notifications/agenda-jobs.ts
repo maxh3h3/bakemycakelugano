@@ -5,7 +5,8 @@
 // as email polling). These functions are also exposed via the manual-trigger
 // route at /api/cron/notifications. They compute Milan-local time internally,
 // so callers need no arguments.
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { db, meetings, orders } from '@/lib/db';
 import { sendTelegramMessage } from '@/lib/telegram/client';
 import {
   generateDailyDigestMessage,
@@ -84,15 +85,15 @@ export async function runReminders() {
   let deliveryReminders = 0;
 
   // Meetings not yet reminded, happening today
-  const { data: meetingRows } = await (supabaseAdmin as any)
-    .from('meetings')
-    .select('id, meeting_time, reminder_sent_at, clients ( name, phone )')
-    .eq('meeting_date', today)
-    .is('reminder_sent_at', null);
+  const meetingRows = await db.query.meetings.findMany({
+    columns: { id: true, meeting_time: true },
+    with: { clients: { columns: { name: true, phone: true } } },
+    where: and(eq(meetings.meeting_date, today), isNull(meetings.reminder_sent_at)),
+  });
 
-  for (const row of meetingRows ?? []) {
+  for (const row of meetingRows) {
     if (!isUpcoming(parseTimeToMinutes(row.meeting_time), nowMinutes)) continue;
-    const client = Array.isArray(row.clients) ? row.clients[0] : row.clients;
+    const client = row.clients;
     const meeting: AgendaMeeting = {
       meeting_time: row.meeting_time,
       client_name: client?.name ?? null,
@@ -100,26 +101,23 @@ export async function runReminders() {
     };
     const ok = await sendTelegramMessage({ text: generateMeetingReminderMessage(meeting) });
     if (ok) {
-      await (supabaseAdmin as any)
-        .from('meetings')
-        .update({ reminder_sent_at: new Date().toISOString() })
-        .eq('id', row.id);
+      await db.update(meetings).set({ reminder_sent_at: new Date().toISOString() }).where(eq(meetings.id, row.id));
       meetingReminders++;
     }
   }
 
   // Deliveries/pickups not yet reminded, happening today. The customer name
   // lives in the related `clients` table (orders has no customer_name column).
-  const { data: orderRows } = await (supabaseAdmin as any)
-    .from('orders')
-    .select('id, order_number, delivery_type, delivery_time, delivery_address, delivery_reminder_sent_at, clients ( name )')
-    .eq('delivery_date', today)
-    .is('delivery_reminder_sent_at', null);
+  const orderRows = await db.query.orders.findMany({
+    columns: { id: true, order_number: true, delivery_type: true, delivery_time: true, delivery_address: true },
+    with: { clients: { columns: { name: true } } },
+    where: and(eq(orders.delivery_date, today), isNull(orders.delivery_reminder_sent_at)),
+  });
 
-  for (const row of orderRows ?? []) {
+  for (const row of orderRows) {
     if (!isUpcoming(parseTimeToMinutes(row.delivery_time), nowMinutes)) continue;
     const delivery: AgendaDelivery = {
-      order_number: row.order_number,
+      order_number: row.order_number ?? '—',
       customer_name: clientName(row),
       delivery_type: row.delivery_type,
       delivery_time: row.delivery_time,
@@ -127,10 +125,7 @@ export async function runReminders() {
     };
     const ok = await sendTelegramMessage({ text: generateDeliveryReminderMessage(delivery) });
     if (ok) {
-      await (supabaseAdmin as any)
-        .from('orders')
-        .update({ delivery_reminder_sent_at: new Date().toISOString() })
-        .eq('id', row.id);
+      await db.update(orders).set({ delivery_reminder_sent_at: new Date().toISOString() }).where(eq(orders.id, row.id));
       deliveryReminders++;
     }
   }
@@ -140,14 +135,15 @@ export async function runReminders() {
 
 // ── Shared fetch helpers (used by the digest) ───────────────────────
 async function fetchMeetings(today: string): Promise<AgendaMeeting[]> {
-  const { data } = await (supabaseAdmin as any)
-    .from('meetings')
-    .select('meeting_time, clients ( name, phone )')
-    .eq('meeting_date', today)
-    .order('meeting_time', { ascending: true });
+  const data = await db.query.meetings.findMany({
+    columns: { meeting_time: true },
+    with: { clients: { columns: { name: true, phone: true } } },
+    where: eq(meetings.meeting_date, today),
+    orderBy: [asc(meetings.meeting_time)],
+  });
 
-  return (data ?? []).map((row: any) => {
-    const client = Array.isArray(row.clients) ? row.clients[0] : row.clients;
+  return data.map((row) => {
+    const client = row.clients;
     return {
       meeting_time: row.meeting_time,
       client_name: client?.name ?? null,
@@ -157,14 +153,15 @@ async function fetchMeetings(today: string): Promise<AgendaMeeting[]> {
 }
 
 async function fetchDeliveries(today: string): Promise<AgendaDelivery[]> {
-  const { data } = await (supabaseAdmin as any)
-    .from('orders')
-    .select('order_number, delivery_type, delivery_time, delivery_address, clients ( name )')
-    .eq('delivery_date', today)
-    .order('delivery_time', { ascending: true });
+  const data = await db.query.orders.findMany({
+    columns: { order_number: true, delivery_type: true, delivery_time: true, delivery_address: true },
+    with: { clients: { columns: { name: true } } },
+    where: eq(orders.delivery_date, today),
+    orderBy: [asc(orders.delivery_time)],
+  });
 
-  return (data ?? []).map((row: any) => ({
-    order_number: row.order_number,
+  return data.map((row) => ({
+    order_number: row.order_number ?? '—',
     customer_name: clientName(row),
     delivery_type: row.delivery_type,
     delivery_time: row.delivery_time,
@@ -172,9 +169,7 @@ async function fetchDeliveries(today: string): Promise<AgendaDelivery[]> {
   }));
 }
 
-/** Extract the client's name from an embedded `clients` relation (object or
- * single-element array, depending on how PostgREST resolves the join). */
-function clientName(row: any): string {
-  const client = Array.isArray(row.clients) ? row.clients[0] : row.clients;
-  return client?.name ?? 'Cliente';
+/** The client's name from the joined `clients` row. */
+function clientName(row: { clients: { name: string } | null }): string {
+  return row.clients?.name ?? 'Cliente';
 }

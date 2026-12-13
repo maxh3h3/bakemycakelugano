@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRole } from '@/lib/auth/require-admin-role';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+import { and, count, eq } from 'drizzle-orm';
+import { db, orders, financial_transactions } from '@/lib/db';
 
 /**
  * POST /api/admin/orders/[id]/mark-unpaid
@@ -19,17 +17,11 @@ export async function POST(
 
     const { id } = await params;
 
-    // Create untyped Supabase client
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
     // Fetch the order to ensure it exists
-    const { data: order, error: fetchError } = await supabase
-      .from('orders')
-      .select('id, paid, client_id')
-      .eq('id', id)
-      .single();
+    const [order] = await db.select({ id: orders.id, paid: orders.paid, client_id: orders.client_id })
+      .from(orders).where(eq(orders.id, id)).limit(1);
 
-    if (fetchError || !order) {
+    if (!order) {
       return NextResponse.json(
         { success: false, error: 'Не удалось найти заказ' },
         { status: 404 }
@@ -46,11 +38,8 @@ export async function POST(
 
     // A refunded order keeps its sale: un-paying it would leave the refund
     // row in the books with no revenue against it.
-    const { count: refundCount } = await supabase
-      .from('financial_transactions')
-      .select('id', { count: 'exact', head: true })
-      .eq('source_type', 'refund')
-      .eq('source_id', id);
+    const [{ refundCount }] = await db.select({ refundCount: count() }).from(financial_transactions)
+      .where(and(eq(financial_transactions.source_type, 'refund'), eq(financial_transactions.source_id, id)));
     if (refundCount && refundCount > 0) {
       return NextResponse.json(
         { success: false, error: 'По заказу был возврат — его нельзя сделать неоплаченным' },
@@ -60,39 +49,18 @@ export async function POST(
 
     // Delete associated revenue transaction (if exists)
     try {
-      const { error: deleteTransactionError } = await supabase
-        .from('financial_transactions')
-        .delete()
-        .eq('source_type', 'order')
-        .eq('source_id', id);
-
-      if (deleteTransactionError) {
-        console.error('Error deleting revenue transaction:', deleteTransactionError);
-        // Don't fail the request - transaction might not exist
-      } else {
-        console.log(`✅ Revenue transaction deleted for order ${id}`);
-      }
+      await db.delete(financial_transactions)
+        .where(and(eq(financial_transactions.source_type, 'order'), eq(financial_transactions.source_id, id)));
+      console.log(`✅ Revenue transaction deleted for order ${id}`);
     } catch (transactionError) {
       console.error('Failed to delete revenue transaction:', transactionError);
       // Continue with marking as unpaid
     }
 
     // Update order to unpaid
-    const { error: updateError } = await supabase
-      .from('orders')
-      .update({
-        paid: false,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id);
-
-    if (updateError) {
-      console.error('Error marking order as unpaid:', updateError);
-      return NextResponse.json(
-        { success: false, error: 'Не удалось обновить заказ' },
-        { status: 500 }
-      );
-    }
+    await db.update(orders)
+      .set({ paid: false, updated_at: new Date().toISOString() })
+      .where(eq(orders.id, id));
 
     // Update client stats if client exists
     if (order.client_id) {
