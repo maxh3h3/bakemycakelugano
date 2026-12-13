@@ -1,9 +1,10 @@
 // Bake My Cake Academy quiz: every text a participant reads and every scoring rule.
-// Ten knowledge questions on photos of our own cakes (one right answer each, explained after
-// the answer), then two short questions about the person that shape the 30-day plan.
+// Eight knowledge questions on photos of our own cakes (one right answer each, explained after
+// the answer, two per area), then five questions about the person, taken from the first quiz:
+// they qualify the lead (how often, how sure, what for, how serious) and shape the 30-day plan.
 // Italian only for now: the Academy and its ads are in Italian.
 
-export const QUIZ_VERSION = 'academy-q1-2026-12';
+export const QUIZ_VERSION = 'academy-q2-2026-12';
 export const PRIVACY_NOTICE_VERSION = 'academy-privacy-draft-2026-12';
 
 export type AreaKey = 'basi' | 'cottura' | 'decorazione' | 'evento';
@@ -23,7 +24,7 @@ export interface KnowledgeQuestion {
 }
 
 export interface ProfileQuestion {
-  id: 'primary_goal' | 'country';
+  id: 'baking_frequency' | 'result_consistency' | 'primary_goal' | 'learning_intent' | 'country';
   kind: 'profile';
   intro?: string;
   title: string;
@@ -46,7 +47,7 @@ export const LANDING = {
   brand: 'Bake My Cake Academy',
   headline: 'Quanto ne sai davvero di torte?',
   subtitle:
-    '10 domande sulle torte che prepariamo ogni giorno nel nostro laboratorio. Dopo ogni risposta ti spieghiamo il perché: impari qualcosa anche quando sbagli.',
+    '8 domande sulle torte che prepariamo ogni giorno nel nostro laboratorio. Dopo ogni risposta ti spieghiamo il perché: impari qualcosa anche quando sbagli.',
   benefits: [
     'Domande vere, sulle foto delle nostre torte.',
     'La spiegazione della pasticcera dopo ogni risposta.',
@@ -138,17 +139,6 @@ export const QUESTIONS: Question[] = [
     ],
     explain: 'La crema è troppo calda: anche il calore delle mani la scalda dentro la sac à poche. Un breve passaggio in frigo la rassoda e i petali tornano netti. Il latte la ammorbidisce ancora di più, e montarla a lungo la scalda.' },
 
-  { id: 'k_lambeth', kind: 'knowledge', area: 'decorazione', correct: 'D',
-    image: '/images/academy/q07.jpg', imageAlt: 'Torta vintage bianca in stile Lambeth con fiocchi neri', caption: 'Torta Vintage Rotonda · stile Lambeth',
-    title: 'Questo è lo stile Lambeth: festoni e conchiglie sovrapposti in più strati. Con quale crema si realizza?',
-    answers: [
-      'Crema pasticcera.',
-      'Panna montata.',
-      'Ganache al cioccolato ancora tiepida.',
-      'Crema al burro.',
-    ],
-    explain: 'Il metodo Lambeth, dal pasticcere inglese Joseph Lambeth (anni ’30), costruisce i decori uno sopra l’altro. Serve una crema che tenga la forma a temperatura ambiente e regga il peso degli strati: la crema al burro. La panna si affloscerebbe in pochi minuti.' },
-
   { id: 'k_tiers', kind: 'knowledge', area: 'evento', correct: 'B',
     image: '/images/academy/q08.jpg', imageAlt: 'Torta azzurra a due piani con mongolfiere e nuvole', caption: 'Sweet Sky Cake · due piani',
     title: 'In una torta a due piani, cosa impedisce al piano di sopra di sprofondare in quello di sotto?',
@@ -171,18 +161,24 @@ export const QUESTIONS: Question[] = [
     ],
     explain: 'La pasta di zucchero è quasi solo zucchero, e lo zucchero attira l’acqua. Con l’umidità, o con la condensa quando esce dal frigo, diventa lucida e appiccicosa e le figure si deformano. Per questo si modellano qualche giorno prima, si lasciano asciugare all’aria in una scatola e si mettono sulla torta il più tardi possibile.' },
 
-  { id: 'k_flowers', kind: 'knowledge', area: 'evento', correct: 'C',
-    image: '/images/academy/q10.jpg', imageAlt: 'Torta nuziale a due piani con volant di crema e fiori freschi', caption: 'Torta Nuziale con Volant · fiori freschi',
-    title: 'Vuoi decorare una torta con fiori freschi, come questa. Qual è la regola numero uno?',
+  // ---- About the person (wording from the first quiz) ----
+  { id: 'baking_frequency', kind: 'profile', intro: 'Ora qualche domanda su di te, per preparare il tuo piano.',
+    title: 'Quanto spesso prepari torte e dolci?',
     answers: [
-      'Usare fiori di qualunque fiorista, purché freschi di giornata.',
-      'Spruzzarli con acqua fredda prima di appoggiarli.',
-      'Sceglierli non tossici e non trattati, e isolare gli steli dalla torta.',
-      'Sceglierli dello stesso colore della crema.',
-    ],
-    explain: 'Molti fiori da fiorista sono trattati con pesticidi o conservanti, e alcuni sono tossici (mughetto, oleandro, digitale…). Scegli fiori adatti all’uso alimentare o biologici, e non infilare mai gli steli direttamente nella torta: avvolgili con nastro per fiori o mettili in una cannuccia.' },
-
-  { id: 'primary_goal', kind: 'profile', intro: 'Ultime due domande, per preparare il tuo piano.',
+      'Sto iniziando adesso.',
+      'Qualche volta al mese.',
+      'Una o due volte alla settimana.',
+      'Più volte alla settimana.',
+    ] },
+  { id: 'result_consistency', kind: 'profile',
+    title: 'Quanto spesso riesci a ottenere il risultato che desideri?',
+    answers: [
+      'Raramente.',
+      'A volte.',
+      'Quasi sempre.',
+      'Riesco a ottenere risultati costanti.',
+    ] },
+  { id: 'primary_goal', kind: 'profile',
     title: 'Qual è il tuo obiettivo principale in pasticceria?',
     answers: [
       'Preparare dolci speciali per la mia famiglia, i miei figli e le persone che amo.',
@@ -190,6 +186,14 @@ export const QUESTIONS: Question[] = [
       'Trasformare la mia passione in un guadagno extra.',
       'Lavorare nel settore della pasticceria.',
       'Far crescere la mia attività e guadagnare di più.',
+    ] },
+  { id: 'learning_intent', kind: 'profile',
+    title: 'Come immagini il tuo percorso in pasticceria nei prossimi tre mesi?',
+    answers: [
+      'Vorrei continuare a divertirmi senza impegni.',
+      'Mi piacerebbe imparare qualcosa di nuovo quando avrò tempo.',
+      'Vorrei dedicare del tempo a migliorare seriamente le mie capacità.',
+      'Sto cercando un percorso strutturato per sviluppare le mie competenze.',
     ] },
   { id: 'country', kind: 'profile', title: 'In quale paese vivi?',
     answers: ['Italia.', 'Svizzera.', 'Altro paese europeo.', 'Altro paese.'] },
@@ -208,12 +212,12 @@ export const QUIZ_UI = {
   score: (n: number, of: number) => `${n} ${n === 1 ? 'risposta giusta' : 'risposte giuste'} su ${of}`,
 };
 
-// Level by right answers out of 10: up to 3, 6, 8, 10.
+// Level by right answers out of 8: up to 2, 4, 6, 8.
 export const LEVELS = [
-  { key: 'Beginner', maxCorrect: 3, label: 'Primi passi' },
-  { key: 'Passionate Baker', maxCorrect: 6, label: 'Buona base' },
-  { key: 'Advanced Baker', maxCorrect: 8, label: 'Livello avanzato' },
-  { key: 'Experienced Baker', maxCorrect: 10, label: 'Livello esperto' },
+  { key: 'Beginner', maxCorrect: 2, label: 'Primi passi' },
+  { key: 'Passionate Baker', maxCorrect: 4, label: 'Buona base' },
+  { key: 'Advanced Baker', maxCorrect: 6, label: 'Livello avanzato' },
+  { key: 'Experienced Baker', maxCorrect: 8, label: 'Livello esperto' },
 ] as const;
 
 export const LEVEL_SENTENCE = [
@@ -227,11 +231,21 @@ export const LEVEL_SENTENCE = [
 export const LABELS = {
   primary_goal: { A: 'Family & Loved Ones', B: 'Personal Passion', C: 'Additional Income', D: 'Professional Career', E: 'Business Growth' } as Record<string, string>,
   country: { A: 'Italy', B: 'Switzerland', C: 'Other European country', D: 'Other country' } as Record<string, string>,
+  baking_frequency: { A: 'Just starting', B: 'A few times a month', C: '1–2 times a week', D: 'Several times a week' } as Record<string, string>,
+  result_consistency: { A: 'Rarely', B: 'Sometimes', C: 'Almost always', D: 'Consistent results' } as Record<string, string>,
+  learning_intent: { A: 'Just for fun', B: 'Something new, when there is time', C: 'Wants to improve seriously', D: 'Looking for a structured course' } as Record<string, string>,
 };
 
-// A commercial goal (extra income, career, business) is a lead for paid courses;
-// with at least this many right answers it is a High lead.
-export const LEAD_RULES = { commercialGoals: ['C', 'D', 'E'], highScore: 5 };
+// Who is a lead for paid courses, from what the person says about themselves (not the score):
+// High = looking for a structured course, or wants to improve seriously with a commercial goal
+// (extra income, career, business). Medium = wants to improve seriously, has a commercial goal,
+// or bakes every week. Low = the rest.
+export const LEAD_RULES = {
+  commercialGoals: ['C', 'D', 'E'],
+  structuredCourse: 'D',
+  serious: 'C',
+  weeklyBaker: ['C', 'D'],
+};
 
 export type ProfileKey = 'creativa' | 'famiglia' | 'appassionata' | 'futura' | 'imprenditrice';
 
@@ -563,7 +577,7 @@ export const REPORT_UI = {
   why: 'Perché questi consigli',
   academyTitle: 'Bake My Cake Academy',
   academy: 'Stiamo preparando i corsi della Bake My Cake Academy nel nostro laboratorio di Massagno. Se hai scelto di ricevere le nostre novità, sarai tra le prime a saperlo.',
-  notice: 'Il punteggio riguarda le 10 domande del test: è un’indicazione, non una valutazione certificata.',
+  notice: 'Il punteggio riguarda le 8 domande di conoscenza del test: è un’indicazione, non una valutazione certificata.',
   closing: ['Continua a coltivare la tua passione, un passo alla volta.', 'Un caro saluto,', 'Iryna e il team di Bake My Cake'],
   restart: 'Rifai il test',
 };

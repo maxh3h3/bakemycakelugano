@@ -1,7 +1,7 @@
 'use client';
 
-// The Academy quiz: landing → 10 knowledge questions (photo, answer, explanation) → 2 profile
-// questions → email → result. Progress is kept on the device, so a reload or a closed
+// The Academy quiz: landing → 8 knowledge questions (photo, answer, explanation) → 5 questions
+// about the person → email → result. Progress is kept on the device, so a reload or a closed
 // Instagram browser picks up where the person left off.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';

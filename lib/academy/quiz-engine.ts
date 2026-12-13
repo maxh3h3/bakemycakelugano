@@ -33,17 +33,22 @@ export function levelIndex(correct: number) {
 }
 
 // 1. a business to grow → imprenditrice; 2. extra income or a career → futura;
-// 3. otherwise a beginner by score → creativa; 4. otherwise family → famiglia, passion → appassionata.
-export function userProfile(goal: string, level: number): ProfileKey {
+// 3. otherwise a beginner (by score, or "just starting") → creativa;
+// 4. otherwise family → famiglia, passion → appassionata.
+export function userProfile(goal: string, level: number, frequency: string): ProfileKey {
   if (goal === 'E') return 'imprenditrice';
   if (goal === 'C' || goal === 'D') return 'futura';
-  if (level === 0) return 'creativa';
+  if (level === 0 || frequency === 'A') return 'creativa';
   return goal === 'A' ? 'famiglia' : 'appassionata';
 }
 
-export function leadQualification(goal: string, correct: number): 'High' | 'Medium' | 'Low' {
-  if (LEAD_RULES.commercialGoals.includes(goal)) return correct >= LEAD_RULES.highScore ? 'High' : 'Medium';
-  return goal === 'B' ? 'Medium' : 'Low';
+// See LEAD_RULES: what the person says they want, not how many answers they got right.
+export function leadQualification(answers: Answers): 'High' | 'Medium' | 'Low' {
+  const { primary_goal: goal, learning_intent: intent, baking_frequency: frequency } = answers;
+  const commercial = LEAD_RULES.commercialGoals.includes(goal);
+  if (intent === LEAD_RULES.structuredCourse || (intent === LEAD_RULES.serious && commercial)) return 'High';
+  if (intent === LEAD_RULES.serious || commercial || LEAD_RULES.weeklyBaker.includes(frequency)) return 'Medium';
+  return 'Low';
 }
 
 function week(n: number, module: PlanModule, exercises: number, time: string) {
@@ -56,7 +61,7 @@ export function buildReport(answers: Answers) {
   const total = KNOWLEDGE.length;
   const level = levelIndex(correct);
   const goal = answers.primary_goal;
-  const profileKey = userProfile(goal, level);
+  const profileKey = userProfile(goal, level, answers.baking_frequency);
   const profile = USER_PROFILES[profileKey];
 
   const areas = AREA_ORDER.map((key) => {
@@ -66,7 +71,7 @@ export function buildReport(answers: Answers) {
   });
   // Weakest = lowest share right; a tie goes to the earlier area (the basics first).
   const weakest = [...areas].sort((a, b) => a.right / a.of - b.right / b.of)[0];
-  // A strength = more than half right in the area (2 of 3, 2 of 2).
+  // A strength = more than half right in the area (with two questions an area: both right).
   const full = areas.filter((a) => a.right / a.of > 0.5);
   const missed = areas.filter((a) => a.right < a.of).sort((a, b) => a.right / a.of - b.right / b.of);
 
@@ -111,7 +116,11 @@ export function buildReport(answers: Answers) {
       goal: LABELS.primary_goal[goal],
       country: LABELS.country[answers.country],
       weakest_area: weakest.key,
-      lead_qualification: leadQualification(goal, correct),
+      lead_qualification: leadQualification(answers),
+      // Not columns of their own: the raw answers are stored too. Labels for the owner's ping.
+      baking_frequency: LABELS.baking_frequency[answers.baking_frequency],
+      result_consistency: LABELS.result_consistency[answers.result_consistency],
+      learning_intent: LABELS.learning_intent[answers.learning_intent],
     },
   };
 }

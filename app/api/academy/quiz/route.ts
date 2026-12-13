@@ -112,8 +112,10 @@ export async function POST(request: NextRequest) {
     parse_mode: 'HTML',
     text: [
       '🎓 <b>Тест Academy</b>',
-      `${escHtml(email)} · ${record.score}/10 · ${escHtml(record.profile)}`,
+      `${escHtml(email)} · ${record.score}/${report.score.total} · ${escHtml(record.profile)}`,
       `Цель: ${escHtml(record.goal)} · ${escHtml(record.country)} · лид: ${record.lead_qualification}`,
+      `Печёт: ${escHtml(record.baking_frequency)} · результат: ${escHtml(record.result_consistency)}`,
+      `3 месяца: ${escHtml(record.learning_intent)}`,
       `Рассылка: ${marketing ? 'да' : 'нет'} · письмо: ${emailStatus}`,
     ].join('\n'),
   }).catch(() => {});
