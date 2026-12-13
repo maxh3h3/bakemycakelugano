@@ -82,5 +82,23 @@ export async function register() {
       },
       { timezone: 'UTC' }
     );
+
+    // Nightly database backup to R2 (lib/db/backup.ts). A failure is a Telegram alert:
+    // a backup that silently stops is worse than none.
+    const { backupDatabase } = await import('./lib/db/backup');
+    cron.schedule(
+      '30 3 * * *',
+      async () => {
+        try {
+          const { key, bytes } = await backupDatabase();
+          console.log(`[db-backup] ${key} (${Math.round(bytes / 1024)} KB)`);
+        } catch (err) {
+          console.error('[db-backup]', err);
+          const msg = err instanceof Error ? err.message : String(err);
+          await sendTelegramMessage({ text: `⚠️ Бэкап базы не сделан: ${msg}`.slice(0, 500) });
+        }
+      },
+      { timezone: 'Europe/Rome' }
+    );
   }
 }

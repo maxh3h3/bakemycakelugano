@@ -1,9 +1,11 @@
 """Load the JSON exports (export.sh) into the Railway database, triggers off.
 
 usage: DATABASE_URL=postgres://... python3 load.py
+       DATABASE_URL=postgres://... python3 load.py --from-backup backups-db-YYYY-MM-DD.json.gz
+         (restore a nightly R2 backup made by lib/db/backup.ts)
 Every table is emptied first, so it can be re-run. Prints exported vs loaded counts.
 """
-import json, os, pathlib, subprocess, sys
+import gzip, json, os, pathlib, subprocess, sys
 
 OUT = pathlib.Path(__file__).parent / 'out'
 URL = os.environ['DATABASE_URL']
@@ -11,7 +13,13 @@ PSQL = ['psql', URL, '-v', 'ON_ERROR_STOP=1', '-q']
 ORDER = ['clients', 'orders', 'order_items', 'checkout_attempts', 'financial_transactions', 'meetings',
          'order_emails', 'b2b_prospects', 'cake_configurations', 'user_profiles', 'academy_quiz_results']
 
+BACKUP = None
+if len(sys.argv) == 3 and sys.argv[1] == '--from-backup':
+    BACKUP = json.loads(gzip.decompress(pathlib.Path(sys.argv[2]).read_bytes()))['tables']
+
 def rows_of(table):
+    if BACKUP is not None:
+        return BACKUP.get(table)
     raw_file = OUT / 'data' / f'{table}.raw'
     if not raw_file.exists():
         return None
