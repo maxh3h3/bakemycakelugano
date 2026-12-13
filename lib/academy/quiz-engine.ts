@@ -1,11 +1,9 @@
-// The Academy quiz report: a pure, deterministic function of the answers.
+// The Academy quiz result: a pure, deterministic function of the answers.
 // The page uses it to show the result; the API route rebuilds it from the raw answers
 // before storing or emailing, so a tampered score from the browser is never trusted.
 import {
-  QUESTIONS, KNOWLEDGE, AREAS, AREA_ORDER, LETTERS, LEVELS, LEVEL_SENTENCE, LABELS, LEAD_RULES,
-  USER_PROFILES, STRENGTHS, OPPORTUNITIES, AREA_ADVICE, LEVEL_ADVICE, GOALS, PACE, AREA_WEEK2,
-  PLAN_UI, WEEK1, WEEK2, WEEK3, WEEK4, REPORT_UI,
-  type AreaKey, type KnowledgeQuestion, type PlanModule, type ProfileKey, type Question,
+  QUESTIONS, KNOWLEDGE, AREAS, AREA_ORDER, LETTERS, LEVELS, LABELS, LEAD_RULES, USER_PROFILES, GOALS, REPORT_UI,
+  type KnowledgeQuestion, type ProfileKey, type Question,
 } from './quiz-content';
 
 export type Answers = Record<string, string>;
@@ -51,10 +49,8 @@ export function leadQualification(answers: Answers): 'High' | 'Medium' | 'Low' {
   return 'Low';
 }
 
-function week(n: number, module: PlanModule, exercises: number, time: string) {
-  return { number: n, label: PLAN_UI.weekLabel(n), title: module.title, objective: module.objective, focus: module.focus, exercises: module.exercises.slice(0, exercises), time, outcome: module.outcome };
-}
-
+// What the person sees: score, level, their goal, the score per area and the questions to review
+// with the explanation. Nothing generated beyond that. The profile and lead rating are stored only.
 export function buildReport(answers: Answers) {
   if (!isComplete(answers)) throw new Error('Incomplete answers');
   const correct = countRight(answers);
@@ -62,57 +58,30 @@ export function buildReport(answers: Answers) {
   const level = levelIndex(correct);
   const goal = answers.primary_goal;
   const profileKey = userProfile(goal, level, answers.baking_frequency);
-  const profile = USER_PROFILES[profileKey];
 
   const areas = AREA_ORDER.map((key) => {
     const qs = KNOWLEDGE.filter((q) => q.area === key);
     const right = qs.filter((q) => isRight(q, answers)).length;
     return { key, label: AREAS[key].label, right, of: qs.length, value: REPORT_UI.areaValue(right, qs.length) };
   });
-  // Weakest = lowest share right; a tie goes to the earlier area (the basics first).
+  // Weakest = lowest share right; a tie goes to the earlier area (the basics first). Stored only.
   const weakest = [...areas].sort((a, b) => a.right / a.of - b.right / b.of)[0];
-  // A strength = more than half right in the area (with two questions an area: both right).
-  const full = areas.filter((a) => a.right / a.of > 0.5);
-  const missed = areas.filter((a) => a.right < a.of).sort((a, b) => a.right / a.of - b.right / b.of);
 
   const review = KNOWLEDGE.filter((q) => !isRight(q, answers)).map((q) => ({
     id: q.id, title: q.title, image: q.image, yours: answerText(q, answers[q.id]), right: answerText(q, q.correct), explain: q.explain,
   }));
 
-  const pace = level <= 1 ? PACE.light : PACE.full;
-  const perfect = missed.length === 0;
-  const lowStart = level <= 1 || (!perfect && weakest.key === 'basi');
-  const advice = AREA_ADVICE[weakest.key as AreaKey];
-
   return {
     score: { correct, total },
     level: { index: level, label: LEVELS[level].label, of: LEVELS.map((l) => l.label) },
-    profileKey,
-    profile: { name: profile.name, description: `${profile.description} ${LEVEL_SENTENCE[level]}` },
-    goal: GOALS[goal].label,
+    goal: GOALS[goal],
     areas,
-    strengths: full.length ? full.map((a) => STRENGTHS[a.key]).slice(0, 3) : [STRENGTHS.fallback],
-    opportunities: missed.map((a) => OPPORTUNITIES[a.key]).slice(0, 3),
     review,
-    nextSteps: [LEVEL_ADVICE[level], GOALS[goal].recommendation, advice.advice],
-    exercise: advice.exercise,
-    why: profile.why,
-    plan: {
-      title: PLAN_UI.title,
-      intro: perfect ? PLAN_UI.introPerfect(pace.label) : PLAN_UI.intro(pace.label, weakest.label),
-      outro: PLAN_UI.outro,
-      weeks: [
-        week(1, lowStart ? WEEK1.low : WEEK1.high, pace.exercises, pace.time),
-        week(2, WEEK2[AREA_WEEK2[weakest.key as AreaKey]], pace.exercises, pace.time),
-        week(3, WEEK3[profileKey], pace.exercises, pace.time),
-        week(4, WEEK4[profileKey], pace.exercises, pace.time),
-      ],
-    },
     // Stored only, never shown.
     record: {
       score: correct,
       level: LEVELS[level].key,
-      profile: profile.label,
+      profile: USER_PROFILES[profileKey],
       goal: LABELS.primary_goal[goal],
       country: LABELS.country[answers.country],
       weakest_area: weakest.key,

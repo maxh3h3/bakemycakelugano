@@ -1,7 +1,8 @@
 // Bake My Cake Academy quiz: every text a participant reads and every scoring rule.
 // Eight knowledge questions on photos of our own cakes (one right answer each, explained after
 // the answer, two per area), then five questions about the person, taken from the first quiz:
-// they qualify the lead (how often, how sure, what for, how serious) and shape the 30-day plan.
+// they qualify the lead (how often, how sure, what for, how serious). The result shows the score,
+// the level and the wrong answers with their explanation; nothing else.
 // Italian only for now: the Academy and its ads are in Italian.
 
 export const QUIZ_VERSION = 'academy-q2-2026-12';
@@ -33,14 +34,6 @@ export interface ProfileQuestion {
 
 export type Question = KnowledgeQuestion | ProfileQuestion;
 
-export interface PlanModule {
-  title: string;
-  objective: string;
-  focus: string;
-  exercises: string[];
-  outcome: string;
-}
-
 export const LETTERS: Letter[] = ['A', 'B', 'C', 'D', 'E'];
 
 export const LANDING = {
@@ -51,7 +44,7 @@ export const LANDING = {
   benefits: [
     'Domande vere, sulle foto delle nostre torte.',
     'La spiegazione della pasticcera dopo ogni risposta.',
-    'Il tuo punteggio e un piano di 30 giorni per migliorare.',
+    'Il tuo punteggio, con le risposte da ripassare.',
   ],
   trust: ['Gratuito', '3 minuti', 'Dal principiante alla professionista'],
   cta: 'Inizia il test',
@@ -162,7 +155,7 @@ export const QUESTIONS: Question[] = [
     explain: 'La pasta di zucchero è quasi solo zucchero, e lo zucchero attira l’acqua. Con l’umidità, o con la condensa quando esce dal frigo, diventa lucida e appiccicosa e le figure si deformano. Per questo si modellano qualche giorno prima, si lasciano asciugare all’aria in una scatola e si mettono sulla torta il più tardi possibile.' },
 
   // ---- About the person (wording from the first quiz) ----
-  { id: 'baking_frequency', kind: 'profile', intro: 'Ora qualche domanda su di te, per preparare il tuo piano.',
+  { id: 'baking_frequency', kind: 'profile', intro: 'Ora qualche domanda su di te.',
     title: 'Quanto spesso prepari torte e dolci?',
     answers: [
       'Sto iniziando adesso.',
@@ -220,13 +213,6 @@ export const LEVELS = [
   { key: 'Experienced Baker', maxCorrect: 8, label: 'Livello esperto' },
 ] as const;
 
-export const LEVEL_SENTENCE = [
-  'Sei all’inizio, ed è normale: ogni spiegazione che hai letto è già un passo avanti.',
-  'Hai una buona base: ti mancano alcuni “perché” che fanno la differenza tra una torta buona e una torta sicura.',
-  'Hai un livello avanzato: conosci i meccanismi che stanno dietro le preparazioni.',
-  'Il tuo livello è da esperta: conosci a fondo tecniche, cotture e strutture.',
-];
-
 // Stored labels (English, for the admin side).
 export const LABELS = {
   primary_goal: { A: 'Family & Loved Ones', B: 'Personal Passion', C: 'Additional Income', D: 'Professional Career', E: 'Business Growth' } as Record<string, string>,
@@ -249,332 +235,62 @@ export const LEAD_RULES = {
 
 export type ProfileKey = 'creativa' | 'famiglia' | 'appassionata' | 'futura' | 'imprenditrice';
 
-export const USER_PROFILES: Record<ProfileKey, { label: string; name: string; description: string; why: string }> = {
-  creativa: {
-    label: 'Creative',
-    name: 'La creativa',
-    description: 'Stai muovendo i primi passi nel mondo della pasticceria, con curiosità e voglia di creare. È il momento migliore per costruire basi solide: con poche tecniche fatte bene puoi già preparare dolci belli e buoni, e acquisire sicurezza a ogni tentativo.',
-    why: 'Il piano parte dalle fondamenta perché sono ciò che rende ogni torta più facile e più bella. Ogni settimana aggiunge un tassello, fino a una torta completa realizzata da te.',
-  },
-  famiglia: {
-    label: 'Family baker',
-    name: 'La pasticcera di famiglia',
-    description: 'Per te la pasticceria è un gesto d’affetto: torte per compleanni, feste e momenti speciali con le persone che ami. Il tuo obiettivo non è vendere, ma vedere la gioia di chi assaggia, con dolci sempre più belli, buoni e preparati senza stress.',
-    why: 'Abbiamo dato priorità a torte buone, stabili e belle da portare in tavola, perché il tuo obiettivo è preparare dolci speciali per le persone che ami. Niente consigli commerciali: solo ciò che serve per le tue occasioni.',
-  },
-  appassionata: {
-    label: 'Passionate hobbyist',
-    name: 'La pasticcera appassionata',
-    description: 'La pasticceria è la tua passione e il tuo spazio creativo. Ti piace capire come funzionano le cose, provare tecniche nuove e vedere i tuoi progressi. Il prossimo passo è unire precisione e sperimentazione, per risultati di cui essere davvero orgogliosa.',
-    why: 'Il piano punta sulla tecnica e sulla scoperta, perché per te la pasticceria è passione e crescita personale: ogni settimana impari qualcosa di nuovo e lo documenti.',
-  },
-  futura: {
-    label: 'Aspiring professional',
-    name: 'La futura professionista',
-    description: 'Senti che la tua passione può diventare qualcosa di più: un guadagno extra o un vero lavoro. Per arrivarci servono tre cose: risultati sempre uguali, un portfolio che mostri il tuo stile e la consapevolezza di quanto vale il tuo lavoro.',
-    why: 'Il piano unisce tecnica, costanza, portfolio e prezzi, perché per trasformare la passione in un’attività servono risultati ripetibili e un valore chiaro del tuo lavoro.',
-  },
-  imprenditrice: {
-    label: 'Business owner',
-    name: 'La pasticcera imprenditrice',
-    description: 'Vuoi far crescere la tua attività di pasticceria. La sfida è crescere in modo sostenibile: qualità costante, prezzi che rispettano il tuo tempo, un’organizzazione che regge i periodi pieni e un posizionamento che ti distingue.',
-    why: 'Il piano si concentra su qualità costante, margini, organizzazione e posizionamento, perché il passo successivo è lavorare meglio, non solo di più.',
-  },
+// The profile is stored for the admin side, never shown to the person.
+export const USER_PROFILES: Record<ProfileKey, string> = {
+  creativa: 'Creative',
+  famiglia: 'Family baker',
+  appassionata: 'Passionate hobbyist',
+  futura: 'Aspiring professional',
+  imprenditrice: 'Business owner',
 };
 
-export const STRENGTHS: Record<AreaKey | 'fallback', string> = {
-  basi: 'Impasti e basi: sai cosa fa crescere e cosa tiene morbida una torta.',
-  cottura: 'Cottura e riposo: sai che una torta si fa anche con il tempo, non solo con il forno.',
-  decorazione: 'Creme e decorazione: conosci il comportamento delle creme e la stuccatura.',
-  evento: 'Torte da evento: sai come si costruisce una torta che regge e si decora in sicurezza.',
-  fallback: 'La curiosità: hai scelto di metterti alla prova e ora sai da dove partire.',
+// Their goal, as shown on the result.
+export const GOALS: Record<string, string> = {
+  A: 'Dolci speciali per le persone che ami',
+  B: 'Coltivare la tua passione',
+  C: 'Un guadagno extra con la tua passione',
+  D: 'Lavorare nel settore della pasticceria',
+  E: 'Far crescere la tua attività',
 };
 
-export const OPPORTUNITIES: Record<AreaKey, string> = {
-  basi: 'Capire gli impasti: come l’aria, i grassi e le temperature cambiano la base.',
-  cottura: 'Gestire cottura e riposo, i due passaggi che decidono la consistenza.',
-  decorazione: 'Conoscere le creme e la stuccatura, per decorazioni nette e stabili.',
-  evento: 'Costruire torte a piani e decorarle in sicurezza, con figure e fiori.',
-};
-
-// The third next step and the practical exercise follow the weakest area.
-export const AREA_ADVICE: Record<AreaKey, { advice: string; exercise: string }> = {
-  basi: { advice: 'Parti dagli impasti: rifai la stessa base più volte, cambiando una sola cosa alla volta, finché sai spiegare perché riesce.', exercise: 'Prepara un pan di Spagna montando uova e zucchero 12 minuti pieni, pesando tutto con una bilancia, e annota quanto cresce in forno.' },
-  cottura: { advice: 'Lavora su cottura e riposo: un termometro da forno e un quaderno con tempi e temperature valgono più di una ricetta nuova.', exercise: 'Prepara una cheesecake mescolando a bassa velocità, cuocila a forno basso e lasciala raffreddare nel forno spento: confronta la superficie con la tua ultima.' },
-  decorazione: { advice: 'Allena la mano sulle creme: la stuccatura e il controllo della temperatura della crema sono la base di ogni decorazione.', exercise: 'Fai una prima stuccatura su una torta piccola, 30 minuti in frigo, poi lo strato finale: fotografa i bordi prima e dopo.' },
-  evento: { advice: 'Studia le strutture: una torta da evento deve reggere, viaggiare ed essere sicura, prima ancora di essere bella.', exercise: 'Monta due torte piccole una sull’altra con quattro supporti tagliati alla stessa altezza e un disco di cartone, e verifica che il piano sotto resti dritto.' },
-};
-
-export const LEVEL_ADVICE = [
-  'Inizia perfezionando tre preparazioni fondamentali: una base soffice, una crema stabile e una decorazione semplice.',
-  'Ripeti le tue preparazioni preferite più volte, annotando quantità, temperature e risultati per migliorare la precisione.',
-  'Concentrati sulla stabilità delle creme, sulla struttura delle torte e sulla qualità costante delle finiture.',
-  'Sperimenta tecniche avanzate e sviluppa uno stile personale, documentando e standardizzando le tue preparazioni.',
-];
-
-export const GOALS: Record<string, { label: string; recommendation: string }> = {
-  A: { label: 'Dolci speciali per le persone che ami', recommendation: 'Crea un piccolo repertorio di torte per compleanni, feste e occasioni speciali, adattandole ai gusti delle persone che ami.' },
-  B: { label: 'Coltivare la tua passione', recommendation: 'Scegli una nuova tecnica da imparare ogni mese e fotografa i tuoi progressi per osservare la tua crescita.' },
-  C: { label: 'Un guadagno extra con la tua passione', recommendation: 'Impara a calcolare il costo completo delle tue creazioni, includendo ingredienti, materiali, tempo e altri costi. Verifica i requisiti locali prima di iniziare a vendere.' },
-  D: { label: 'Lavorare nel settore della pasticceria', recommendation: 'Costruisci un portfolio delle tue migliori creazioni e approfondisci le tecniche, l’organizzazione e le norme di sicurezza alimentare richieste nel settore.' },
-  E: { label: 'Far crescere la tua attività', recommendation: 'Analizza la redditività dei tuoi prodotti, identifica le creazioni più richieste e migliora il tuo posizionamento.' },
-};
-
-// ---------- The 30-day plan ----------
-// Week 1 by level, week 2 by the weakest area, weeks 3–4 by the profile.
-// Levels 0–1 get the lighter pace (2 exercises a week), 2–3 the fuller one (3).
-export const PACE = {
-  light: { label: 'due sessioni da circa un’ora a settimana', time: 'Due sessioni da 45–60 minuti a settimana', exercises: 2 },
-  full: { label: 'due o tre sessioni a settimana', time: 'Due o tre sessioni da circa un’ora e mezza a settimana', exercises: 3 },
-};
-
-export const AREA_WEEK2: Record<AreaKey, string> = { basi: 'A', cottura: 'C', decorazione: 'B', evento: 'S' };
-
-export const PLAN_UI = {
-  title: 'Il tuo piano di 30 giorni',
-  weekLabel: (n: number) => `Settimana ${n}`,
-  objective: 'Obiettivo',
-  focus: 'Focus',
-  exercises: 'Esercizi pratici',
-  time: 'Tempo',
-  outcome: 'Cosa otterrai',
-  intro: (paceLabel: string, areaLabel: string) => `Il piano è pensato per ${paceLabel}. La seconda settimana lavora su ${areaLabel.toLowerCase()}, l’area in cui il test ti ha messa più alla prova.`,
-  introPerfect: (paceLabel: string) => `Il piano è pensato per ${paceLabel}. Hai risposto bene a tutto: la seconda settimana rende le tue basi sempre uguali, ogni volta.`,
-  outro: 'Se lo segui con costanza, in 30 giorni vedrai differenze concrete nelle tue torte.',
-};
-
-export const WEEK1: Record<"low" | "high", PlanModule> = {
-  low: {
-    title: 'Le basi che reggono tutto',
-    objective: 'Ottenere una base soffice e una crema stabile che sai rifare.',
-    focus: 'Pan di Spagna e crema pasticcera',
-    exercises: [
-      'Prepara un pan di Spagna seguendo la ricetta alla lettera e pesando tutti gli ingredienti, uova comprese, con una bilancia digitale.',
-      'Prepara una crema pasticcera e annota il momento in cui si addensa: colore, consistenza e minuti sul fuoco.',
-      'Rifai il pan di Spagna e confronta altezza e sofficità con il primo: scrivi cosa è cambiato.',
-    ],
-    outcome: 'Una base e una crema che sai rifare, e le prime annotazioni del tuo quaderno di pasticceria.',
-  },
-  high: {
-    title: 'Precisione e metodo',
-    objective: 'Trasformare le tue ricette migliori in schede precise e ripetibili.',
-    focus: 'Standardizzazione delle ricette',
-    exercises: [
-      'Scegli la torta che prepari più spesso e scrivi una scheda completa: grammature, temperature, tempi e passaggi.',
-      'Rifai la ricetta seguendo solo la scheda, senza andare a memoria, e segna ogni punto in cui hai dovuto improvvisare.',
-      'Controlla con un termometro la temperatura reale del forno e delle creme e confrontala con quella che pensavi.',
-    ],
-    outcome: 'Una ricetta di riferimento documentata, che dà lo stesso risultato ogni volta.',
-  },
-};
-
-export const WEEK2: Record<string, PlanModule> = {
-  A: {
-    title: 'Le basi, una alla volta',
-    objective: 'Allargare il tuo repertorio con una seconda base e una seconda crema.',
-    focus: 'Ricette e tecniche di base',
-    exercises: [
-      'Impara una seconda base, ad esempio una frolla o una génoise al cioccolato, e preparala due volte.',
-      'Prova una seconda crema, come una ganache o una crema al burro, e verifica se regge due ore a temperatura ambiente.',
-      'Annota per ogni preparazione gli errori che hai incontrato e come li hai corretti.',
-    ],
-    outcome: 'Due basi e due creme affidabili da combinare tra loro.',
-  },
-  B: {
-    title: 'Mano ferma, finitura pulita',
-    objective: 'Migliorare la pulizia e la precisione delle tue decorazioni.',
-    focus: 'Stuccatura e decorazione',
-    exercises: [
-      'Esercitati a stendere uno strato liscio di crema con spatola e raschietto, su una torta finta o un disco di cartone, 15 minuti alla volta.',
-      'Allenati con la sac à poche su carta forno: righe, rosette e bordini, finché sono tutti uguali.',
-      'Decora la stessa torta semplice in tre modi diversi e fotografa i risultati con la stessa luce.',
-    ],
-    outcome: 'Una stuccatura più pulita e due decorazioni che sai ripetere con sicurezza.',
-  },
-  C: {
-    title: 'Gusto e precisione',
-    objective: 'Capire quali variabili cambiano davvero il risultato.',
-    focus: 'Qualità, gusto e precisione',
-    exercises: [
-      'Prepara due volte la stessa ricetta cambiando una sola variabile, ad esempio la temperatura del forno o il tempo di montatura, e confronta i risultati.',
-      'Fai un assaggio alla cieca delle due versioni e chiedi a chi assaggia di descrivere consistenza e dolcezza.',
-      'Aggiorna la tua scheda ricetta con la versione migliore e il motivo per cui funziona.',
-    ],
-    outcome: 'Sai spiegare perché una torta riesce, non solo che riesce.',
-  },
-  S: {
-    title: 'Torte che reggono',
-    objective: 'Costruire una torta stabile, pronta da trasportare e da decorare.',
-    focus: 'Strutture, figure e fiori',
-    exercises: [
-      'Prepara due torte piccole (anche da 15 cm) e montale una sull’altra con quattro supporti rigidi tagliati alla stessa altezza e un disco di cartone sotto il piano superiore.',
-      'Modella una piccola figura in pasta di zucchero tre giorni prima e lasciala asciugare all’aria in una scatola: confrontala con una fatta il giorno stesso.',
-      'Scegli tre fiori per una decorazione, verifica che siano adatti all’uso alimentare e non trattati, e prepara gli steli con nastro per fiori.',
-    ],
-    outcome: 'Una piccola torta a due piani stabile e una lista di controllo per le torte da evento.',
-  },
-};
-
-export const WEEK3: Record<ProfileKey, PlanModule> = {
-  creativa: {
-    title: 'La tua prima torta farcita',
-    objective: 'Mettere insieme base, crema e farcitura in una torta stabile.',
-    focus: 'Assemblaggio semplice',
-    exercises: [
-      'Taglia una base in due o tre dischi uguali, aiutandoti con degli stuzzicadenti come guida.',
-      'Farcisci con la crema della prima settimana e lascia riposare la torta in frigorifero almeno due ore prima di tagliarla.',
-      'Annota cosa cambieresti: altezza degli strati, quantità di crema, tempi di riposo.',
-    ],
-    outcome: 'La tua prima torta farcita, stabile al taglio.',
-  },
-  famiglia: {
-    title: 'La torta della festa',
-    objective: 'Preparare una torta speciale pensata per una persona che ami.',
-    focus: 'Torte per le occasioni',
-    exercises: [
-      'Scegli la prossima occasione in famiglia e chiedi alla persona festeggiata i suoi gusti preferiti.',
-      'Organizza la preparazione su due giorni: basi e creme il giorno prima, montaggio e decorazione il giorno stesso.',
-      'Se in famiglia serve, prova una variante con meno zucchero o senza lattosio e annota come cambia la ricetta.',
-    ],
-    outcome: 'Una torta personalizzata e un metodo per prepararla senza stress.',
-  },
-  appassionata: {
-    title: 'Una tecnica nuova',
-    objective: 'Uscire dalla zona di comfort con una tecnica che non hai mai provato.',
-    focus: 'Tecnica',
-    exercises: [
-      'Scegli una tecnica nuova (temperaggio del cioccolato, glassa a specchio, mousse o decorazioni in pasta di zucchero) e studiala prima di provarla.',
-      'Realizzala su piccola scala, ad esempio su monoporzioni, per sbagliare senza sprechi.',
-      'Fotografa ogni tentativo e scrivi cosa è cambiato tra il primo e l’ultimo.',
-    ],
-    outcome: 'Una nuova tecnica nel tuo repertorio, documentata passo per passo.',
-  },
-  futura: {
-    title: 'Pensare come una professionista',
-    objective: 'Lavorare con la costanza e l’organizzazione di un laboratorio.',
-    focus: 'Costanza e organizzazione',
-    exercises: [
-      'Prepara due volte la stessa torta nella settimana e verifica che peso, altezza e aspetto siano uguali.',
-      'Scrivi un piano di produzione con orari: cosa preparare il giorno prima e cosa il giorno della consegna.',
-      'Informati sui requisiti per vendere alimenti preparati in casa nel tuo paese: registrazione, igiene ed etichettatura.',
-    ],
-    outcome: 'Una torta che sai replicare uguale, e un quadro chiaro di cosa serve per vendere.',
-  },
-  imprenditrice: {
-    title: 'Qualità e margini',
-    objective: 'Capire quali prodotti ti rendono di più, a parità di tempo.',
-    focus: 'Redditività e qualità della produzione',
-    exercises: [
-      'Elenca le tue cinque creazioni più vendute con prezzo, costo e tempo di lavoro di ciascuna.',
-      'Calcola il guadagno orario reale di ognuna e individua quella che rende meno.',
-      'Scrivi la scheda di produzione del prodotto più richiesto, così che il risultato non dipenda dalla giornata.',
-    ],
-    outcome: 'Una visione chiara di cosa conviene produrre e cosa ripensare.',
-  },
-};
-
-export const WEEK4: Record<ProfileKey, PlanModule> = {
-  creativa: {
-    title: 'La tua torta completa',
-    objective: 'Realizzare una torta completa, dalla base alla decorazione.',
-    focus: 'Dalla base alla decorazione',
-    exercises: [
-      'Prepara una torta a due strati con la base e la crema che ormai conosci.',
-      'Ricoprila con uno strato sottile di crema e aggiungi una decorazione semplice: frutta fresca, ciuffi con la sac à poche o una scritta.',
-      'Fotografa la torta e confrontala con le prove della prima settimana.',
-    ],
-    outcome: 'Una torta completa fatta da te, e la sicurezza per la prossima.',
-  },
-  famiglia: {
-    title: 'Il tuo repertorio di famiglia',
-    objective: 'Avere tre torte affidabili per le occasioni dell’anno.',
-    focus: 'Repertorio e organizzazione',
-    exercises: [
-      'Scegli tre torte (ad esempio una per i compleanni dei bambini, una elegante e una veloce) e scrivi per ognuna una scheda semplice.',
-      'Prepara la torta che conosci meno e assaggiala in famiglia, chiedendo cosa cambierebbero.',
-      'Segna le prossime occasioni dell’anno e scegli la torta per ciascuna.',
-    ],
-    outcome: 'Un repertorio pronto: sai sempre cosa preparare e come.',
-  },
-  appassionata: {
-    title: 'Il tuo stile',
-    objective: 'Combinare ciò che hai imparato in una creazione che ti rappresenti.',
-    focus: 'Creatività e stile personale',
-    exercises: [
-      'Progetta su carta una torta che unisca la tecnica nuova e le tue preparazioni preferite.',
-      'Realizzala e fotografala con cura, come se fosse per una rivista.',
-      'Scegli la tecnica del prossimo mese e scrivi perché ti interessa.',
-    ],
-    outcome: 'Una creazione personale e un percorso che continua.',
-  },
-  futura: {
-    title: 'Il tuo portfolio e il tuo prezzo',
-    objective: 'Prepararti a ricevere le prime richieste con sicurezza.',
-    focus: 'Portfolio, prezzi e primo riscontro',
-    exercises: [
-      'Raccogli le foto migliori in un portfolio di 6–8 creazioni, con una breve descrizione per ognuna.',
-      'Definisci un listino di prova per due o tre torte, partendo dai costi reali e dal valore del tuo tempo.',
-      'Proponi una torta a una persona fuori dalla tua cerchia stretta e chiedi un riscontro sincero su gusto, aspetto e prezzo.',
-    ],
-    outcome: 'Un portfolio, un prezzo calcolato e un primo riscontro esterno.',
-  },
-  imprenditrice: {
-    title: 'Organizzazione e posizionamento',
-    objective: 'Lavorare meno in emergenza e farti scegliere per il valore giusto.',
-    focus: 'Organizzazione e posizionamento',
-    exercises: [
-      'Organizza la settimana di produzione in blocchi: basi, creme, montaggio e decorazione, consegne.',
-      'Rivedi il prezzo del prodotto meno redditizio, oppure sostituiscilo con uno più conveniente.',
-      'Scrivi in tre righe per chi sono le tue torte e perché sceglierti, e usale nei tuoi canali e nelle risposte ai clienti.',
-    ],
-    outcome: 'Una produzione più ordinata e un messaggio chiaro per i tuoi clienti.',
-  },
-};
 
 // ---------- Screens ----------
 export const EMAIL_UI = {
   title: 'Il tuo risultato è pronto!',
-  text: 'Lascia la tua email: vedi subito il punteggio qui, e ti mandiamo il percorso completo da tenere.',
+  text: 'Lascia la tua email: vedi subito il punteggio qui, e ti mandiamo il risultato con tutte le spiegazioni da tenere.',
   listTitle: 'Riceverai gratuitamente:',
   list: [
     'Il tuo punteggio e il tuo livello.',
-    'Le tue aree forti e quelle da allenare.',
+    'Il risultato per ogni area.',
     'Le domande da ripassare, con la spiegazione.',
-    'Un piano di crescita di 30 giorni.',
   ],
   image: { src: '/images/academy/school-hands.jpg', alt: 'Cupcake al cioccolato decorati a mano nel laboratorio di Bake My Cake' },
   label: 'Il tuo indirizzo email',
   placeholder: 'nome@esempio.it',
   cta: 'Vedi il mio risultato',
-  sending: 'Prepariamo il tuo percorso…',
+  sending: 'Prepariamo il tuo risultato…',
   privacyBefore: 'Dichiaro di aver letto l’',
   privacyLink: 'informativa sulla privacy',
-  privacyAfter: ' sul trattamento dei miei dati per il test e l’invio del mio percorso.',
-  privacyRequired: 'Per ricevere il percorso conferma di aver letto l’informativa sulla privacy.',
+  privacyAfter: ' sul trattamento dei miei dati per il test e l’invio del mio risultato.',
+  privacyRequired: 'Per ricevere il risultato conferma di aver letto l’informativa sulla privacy.',
   marketing: 'Desidero ricevere consigli, novità e informazioni sui corsi della Bake My Cake Academy.',
   invalid: 'Controlla l’indirizzo email: sembra incompleto.',
   failed: 'Qualcosa non ha funzionato. Riprova tra un momento.',
 };
 
 export const REPORT_UI = {
-  emailSent: (email: string) => `Ti abbiamo inviato il percorso completo a ${email}. Se non lo trovi, guarda anche nello spam.`,
-  emailNotSent: 'Non siamo riusciti a inviarti l’email adesso: il tuo percorso è qui sotto, completo. Ti scriveremo appena possibile.',
+  emailSent: (email: string) => `Ti abbiamo inviato il risultato a ${email}. Se non lo trovi, guarda anche nello spam.`,
+  emailNotSent: 'Non siamo riusciti a inviarti l’email adesso: il tuo risultato è qui sotto, completo. Ti scriveremo appena possibile.',
   scoreEyebrow: 'Il tuo punteggio',
   scoreOf: (n: number, total: number) => `${n} su ${total}`,
-  profileEyebrow: 'Il tuo profilo',
   level: 'Il tuo livello',
   goal: 'Il tuo obiettivo',
   areas: 'Le tue aree',
   areaValue: (right: number, of: number) => `${right} su ${of}`,
-  strengths: 'I tuoi punti di forza',
-  opportunities: 'Cosa allenare',
   review: 'Le domande da ripassare',
   reviewNone: 'Nessun errore: hai risposto bene a tutte le domande. Complimenti!',
   yourAnswer: 'La tua risposta',
   rightAnswer: 'Risposta giusta',
-  nextSteps: 'I tuoi prossimi passi',
-  exercise: 'Esercizio pratico',
-  why: 'Perché questi consigli',
   academyTitle: 'Bake My Cake Academy',
   academy: 'Stiamo preparando i corsi della Bake My Cake Academy nel nostro laboratorio di Massagno. Se hai scelto di ricevere le nostre novità, sarai tra le prime a saperlo.',
   notice: 'Il punteggio riguarda le 8 domande di conoscenza del test: è un’indicazione, non una valutazione certificata.',
@@ -590,7 +306,7 @@ export const PRIVACY = {
   body: [
     'Titolare del trattamento: Bake My Cake Sagl, Via Selva 4, 6900 Massagno (Svizzera), info@bakemycakelugano.ch.',
     'Dati raccolti: le tue risposte al test, il tuo indirizzo email, le tue scelte sul consenso e la provenienza della visita (ad esempio il link di Instagram da cui arrivi). Non raccogliamo nome, telefono o altri dati non necessari.',
-    'Finalità: usiamo le risposte per calcolare il tuo risultato e preparare il tuo percorso, e l’email per inviartelo. In forma aggregata e anonima, usiamo le risposte anche per capire quali corsi sono più utili.',
+    'Finalità: usiamo le risposte per calcolare il tuo risultato, e l’email per inviartelo. In forma aggregata e anonima, usiamo le risposte anche per capire quali corsi sono più utili.',
     'Comunicazioni future: ti invieremo consigli e novità solo se lo hai scelto con l’apposita casella. Puoi revocare il consenso in qualsiasi momento, rispondendo a una nostra email o scrivendo a info@bakemycakelugano.ch.',
     'Fornitori: i dati sono conservati nella banca dati di Bake My Cake e l’email viene inviata tramite un servizio di invio professionale.',
     'Conservazione: conserviamo i dati per il tempo necessario allo scopo e li cancelliamo su tua richiesta.',

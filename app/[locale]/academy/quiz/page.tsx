@@ -4,7 +4,7 @@ import QuizApp from '@/components/academy/QuizApp';
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const title = 'Quanto ne sai davvero di torte? · Il test della Bake My Cake Academy';
-  const description = '8 domande sulle torte del nostro laboratorio di Lugano, con la spiegazione dopo ogni risposta. Gratuito, 3 minuti: punteggio e piano di 30 giorni.';
+  const description = '8 domande sulle torte del nostro laboratorio di Lugano, con la spiegazione dopo ogni risposta. Gratuito, 3 minuti.';
   return {
     title: { absolute: title },
     description,

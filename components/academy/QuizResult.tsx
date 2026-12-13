@@ -2,7 +2,7 @@
 
 // The result as shown after the email step (the same report is emailed by the API route).
 import Image from 'next/image';
-import { PLAN_UI, REPORT_UI } from '@/lib/academy/quiz-content';
+import { REPORT_UI } from '@/lib/academy/quiz-content';
 import type { QuizReport } from '@/lib/academy/quiz-engine';
 
 type ShownReport = Omit<QuizReport, 'record'>;
@@ -12,9 +12,6 @@ const Eyebrow = ({ children }: { children: React.ReactNode }) => (
 );
 const Card = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
   <div className={`rounded-2xl border border-[#49362F]/10 bg-white p-5 ${className}`}>{children}</div>
-);
-const Ticks = ({ items }: { items: string[] }) => (
-  <ul className="mt-3 space-y-2">{items.map((t) => <li key={t} className="flex gap-3 text-[15px] leading-snug"><span className="text-[#B88B82]" aria-hidden>✓</span>{t}</li>)}</ul>
 );
 
 export default function QuizResult({ report: r, email, emailStatus, onRestart }: {
@@ -30,10 +27,9 @@ export default function QuizResult({ report: r, email, emailStatus, onRestart }:
         <div className="bg-[#E8D2CC] px-6 py-8 text-center">
           <Eyebrow>{REPORT_UI.scoreEyebrow}</Eyebrow>
           <h1 className="mt-2 font-heading text-6xl">{REPORT_UI.scoreOf(r.score.correct, r.score.total)}</h1>
-          <p className="mt-3 font-heading text-2xl">{r.profile.name}</p>
+          <p className="mt-3 font-heading text-2xl">{r.level.label}</p>
         </div>
         <div className="space-y-6 p-6">
-          <p className="text-[16px] leading-relaxed">{r.profile.description}</p>
           <div>
             <Eyebrow>{REPORT_UI.level}</Eyebrow>
             <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label={r.level.label}>
@@ -67,10 +63,6 @@ export default function QuizResult({ report: r, email, emailStatus, onRestart }:
             </div>
           ))}
         </Card>
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <Card><Eyebrow>{REPORT_UI.strengths}</Eyebrow><Ticks items={r.strengths} /></Card>
-          {r.opportunities.length > 0 && <Card><Eyebrow>{REPORT_UI.opportunities}</Eyebrow><Ticks items={r.opportunities} /></Card>}
-        </div>
       </section>
 
       <section>
@@ -94,40 +86,6 @@ export default function QuizResult({ report: r, email, emailStatus, onRestart }:
             ))}
           </div>
         )}
-      </section>
-
-      <section>
-        <h2 className="font-heading text-3xl">{REPORT_UI.nextSteps}</h2>
-        <ol className="mt-4 space-y-3">
-          {r.nextSteps.map((t, i) => (
-            <li key={t} className="flex gap-4 rounded-2xl border border-[#49362F]/10 bg-white p-5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8D2CC] font-heading text-lg">{i + 1}</span>
-              <p className="text-[15px] leading-relaxed">{t}</p>
-            </li>
-          ))}
-        </ol>
-        <Card className="mt-3 border-none bg-[#F3E6E1]"><Eyebrow>{REPORT_UI.exercise}</Eyebrow><p className="mt-2 text-[15px] leading-relaxed">{r.exercise}</p></Card>
-        <Card className="mt-3 border-none bg-[#F3E6E1]"><Eyebrow>{REPORT_UI.why}</Eyebrow><p className="mt-2 text-[15px] leading-relaxed">{r.why}</p></Card>
-      </section>
-
-      <section>
-        <h2 className="font-heading text-3xl">{r.plan.title}</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-[#7A665E]">{r.plan.intro}</p>
-        <ol className="mt-4 space-y-3">
-          {r.plan.weeks.map((w) => (
-            <li key={w.number} className="rounded-2xl border border-l-4 border-[#49362F]/10 border-l-[#B88B82] bg-white p-5">
-              <Eyebrow>{w.label}</Eyebrow>
-              <h3 className="mt-1 font-heading text-2xl">{w.title}</h3>
-              <p className="mt-2 text-[15px]"><span className="font-medium">{PLAN_UI.objective}:</span> {w.objective}</p>
-              <p className="mt-1 text-[13px] text-[#7A665E]">{w.time}</p>
-              <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[15px] leading-relaxed marker:text-[#9A6E65]">
-                {w.exercises.map((x) => <li key={x}>{x}</li>)}
-              </ol>
-              <p className="mt-3 rounded-xl bg-[#F3E6E1] px-4 py-2.5 text-[14px]"><span className="font-medium">{PLAN_UI.outcome}:</span> {w.outcome}</p>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-3 text-[14px] italic text-[#7A665E]">{r.plan.outro}</p>
       </section>
 
       <section className="overflow-hidden rounded-[26px] bg-[#49362F] text-white md:grid md:grid-cols-[1fr_200px]">
