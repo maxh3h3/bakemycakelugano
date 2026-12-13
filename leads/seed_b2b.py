@@ -1,36 +1,24 @@
 #!/usr/bin/env python3.13
 """Seed the TEMPORARY b2b_prospects table from Google Places (with coordinates
-for the admin map). Run AFTER migration 045 has been applied in Supabase.
+for the admin map). Run it through db/with-railway-db.py (sets DATABASE_URL).
 
 Reads:
   $GOOGLE_PLACES_API_KEY                       (global, ~/.zshrc)
-  NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   (.env.local)
+  $DATABASE_URL                                (db/with-railway-db.py)
 
 Idempotent: upserts on place_id, so re-running won't create duplicates and
 won't clobber a status the owner has already changed (status only set on insert).
 """
-import json, os, sys, time, urllib.request, urllib.error
+import json, os, subprocess, sys, time, urllib.request, urllib.error
 
 KEY = os.environ.get("GOOGLE_PLACES_API_KEY")
 if not KEY:
     sys.exit("GOOGLE_PLACES_API_KEY not set — run: source ~/.zshrc")
 
-# --- load Supabase creds from .env.local ---
-HERE = os.path.dirname(__file__)
-ENV = os.path.join(HERE, "..", ".env.local")
-creds = {}
-with open(ENV) as f:
-    for line in f:
-        line = line.strip()
-        if line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        creds[k.strip()] = v.strip().strip('"').strip("'")
-
-SB_URL = creds.get("NEXT_PUBLIC_SUPABASE_URL")
-SB_KEY = creds.get("SUPABASE_SERVICE_ROLE_KEY")
-if not SB_URL or not SB_KEY:
-    sys.exit("Missing NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY in .env.local")
+# --- the database: run through db/with-railway-db.py, which sets DATABASE_URL ---
+DB = os.environ.get("DATABASE_URL")
+if not DB:
+    sys.exit("DATABASE_URL not set — run: python3 db/with-railway-db.py python3 leads/seed_b2b.py")
 
 PLACES = "https://places.googleapis.com/v1/places:searchText"
 FIELDS = ("places.id,places.displayName,places.formattedAddress,"
@@ -101,23 +89,17 @@ for query, tag in QUERIES:
 rows = list(seen.values())
 print(f"Collected {len(rows)} unique businesses, upserting...")
 
-# --- upsert into Supabase via PostgREST (on_conflict=place_id, ignore dups) ---
-url = f"{SB_URL}/rest/v1/b2b_prospects?on_conflict=place_id"
-req = urllib.request.Request(
-    url, data=json.dumps(rows).encode(), method="POST",
-    headers={
-        "apikey": SB_KEY,
-        "Authorization": f"Bearer {SB_KEY}",
-        "Content-Type": "application/json",
-        # merge-duplicates: enrich existing rows (e.g. new opening_hours) on re-seed.
-        # `status` is intentionally NOT in the payload, so PostgREST's upsert leaves
-        # any owner-edited status untouched — only the seeded columns are updated.
-        "Prefer": "resolution=merge-duplicates,return=representation",
-    })
-try:
-    with urllib.request.urlopen(req, timeout=60) as r:
-        inserted = json.load(r)
-    print(f"✅ Upserted {len(inserted)} rows into b2b_prospects.")
-except urllib.error.HTTPError as e:
-    print("❌ Supabase error:", e.code, e.read().decode()[:500])
+# --- upsert into Postgres (on conflict place_id) ---
+# Re-seeding enriches the seeded columns (e.g. new opening_hours); `status` is not in the
+# payload, so a status the owner has changed is never touched.
+cols = [c for c in rows[0] if c != "place_id"] if rows else []
+payload = json.dumps(rows)
+assert "$json$" not in payload
+sql = (f"INSERT INTO public.b2b_prospects (place_id, {', '.join(cols)}) "
+       f"SELECT place_id, {', '.join(cols)} FROM json_populate_recordset(NULL::public.b2b_prospects, $json${payload}$json$::json) "
+       f"ON CONFLICT (place_id) DO UPDATE SET {', '.join(f'{c} = EXCLUDED.{c}' for c in cols)};")
+r = subprocess.run(["psql", DB, "-v", "ON_ERROR_STOP=1", "-q"], input=sql, text=True, capture_output=True)
+if r.returncode:
+    print("❌ Database error:", r.stderr[:500])
     sys.exit(1)
+print(f"✅ Upserted {len(rows)} rows into b2b_prospects.")

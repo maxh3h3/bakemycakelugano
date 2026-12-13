@@ -30,9 +30,8 @@ Add these variables to your `.env.local` file:
 ADMIN_PASSWORD=your-chosen-password-here
 SESSION_SECRET=your-long-random-string-for-encryption
 
-# Make sure these are also set (from Supabase setup)
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
-SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-key
+# Make sure the database is also set (see db/README.md)
+DATABASE_URL=postgresql://user:password@host:port/railway
 ```
 
 ### 2. Generate Session Secret
@@ -60,9 +59,8 @@ ADMIN_PASSWORD=Cake123
 # Encryption key - MUST be 32+ chars (auto-generated, never memorize this)
 SESSION_SECRET=a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6
 
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://xxxxx.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+# Database (Railway Postgres)
+DATABASE_URL=postgresql://user:password@host:port/railway
 ```
 
 ### 3. Test the Login
@@ -188,12 +186,10 @@ lib/auth/
 ```
 
 ### Database Queries
-The orders page fetches data from Supabase:
+The orders page reads Postgres through Drizzle (`lib/orders/queries.ts`):
 ```typescript
-await supabaseAdmin
-  .from('orders')
-  .select('*, order_items(*)')
-  .order('created_at', { ascending: false });
+await loadOrdersWithItems({ orderBy: desc(orders.created_at) });
+// = db.query.orders.findMany({ with: { clients: true, order_items: true }, ... })
 ```
 
 ---
@@ -259,9 +255,8 @@ await supabaseAdmin
 - Ensure no extra spaces in the password
 - Restart your dev server after changing `.env.local`
 
-### "Missing Supabase environment variables" error
-- Make sure `NEXT_PUBLIC_SUPABASE_URL` is set
-- Make sure `SUPABASE_SERVICE_ROLE_KEY` is set
+### "DATABASE_URL is not set" error
+- Make sure `DATABASE_URL` is set in `.env.local` (locally) or on the Railway service
 - Restart your dev server
 
 ### "Session expired" or keeps logging out
@@ -274,8 +269,8 @@ await supabaseAdmin
 - Verify session cookie is being set (check DevTools → Application → Cookies)
 
 ### Orders not showing up
-- Verify orders exist in Supabase database
-- Check Supabase credentials are correct
+- Verify orders exist in the database (`python3 db/with-railway-db.py sh -c 'psql "$DATABASE_URL"'`)
+- Check `DATABASE_URL` is correct
 - Look at server console for error messages
 
 ---
@@ -309,7 +304,7 @@ const expirationDays = rememberMe ? 30 : 1; // 30 days if remembered
 ### Adding Multiple Admin Users
 
 To add multiple users, you would need to:
-1. Create a `admin_users` table in Supabase
+1. Create an `admin_users` table in Postgres
 2. Store hashed passwords (use bcrypt)
 3. Update login logic to check against database
 

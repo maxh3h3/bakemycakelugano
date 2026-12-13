@@ -3,7 +3,7 @@ import { db, order_items } from '@/lib/db';
 
 /**
  * Nightly: order items still 'new' a day after they were created move to
- * 'in_progress'. Was the pg_cron job advance-new-to-in-progress on Supabase.
+ * 'in_progress'. Scheduled nightly in instrumentation.ts.
  * Safe to run twice.
  */
 export async function advanceNewToInProgress(): Promise<number> {

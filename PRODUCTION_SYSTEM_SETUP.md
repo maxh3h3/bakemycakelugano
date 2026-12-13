@@ -53,13 +53,10 @@ This document describes the production tracking system added to the Bake My Cake
 
 ## 🔧 Setup Instructions
 
-### Step 1: Run Database Migration
+### Step 1: Database
 
-1. Go to **Supabase Dashboard** → **SQL Editor**
-2. Click **New Query**
-3. Copy entire contents of `supabase/migrations/005_add_production_tracking.sql`
-4. Click **Run**
-5. Verify success (should show "Success. No rows returned")
+The production-tracking columns are part of `db/schema.sql` (the whole schema, see `db/README.md`);
+a database created from it already has them.
 
 ### Step 2: Add Environment Variables
 
@@ -79,7 +76,7 @@ ADMIN_PASSWORD=your_owner_password_here
 
 ### Step 3: Test the Migration
 
-Run these queries in Supabase SQL Editor to verify:
+Run these queries in psql (`python3 db/with-railway-db.py sh -c 'psql "$DATABASE_URL"'`) to verify:
 
 ```sql
 -- Check order_items columns
@@ -314,7 +311,7 @@ if (role === 'owner') redirect('/admin/orders')
 ### Future (Phase 3)
 - [ ] Create `/admin/deliveries/page.tsx` - Delivery driver view
 - [ ] Add drag-and-drop status updates
-- [ ] Add real-time updates (Supabase Realtime)
+- [ ] Add real-time updates
 - [ ] Mobile optimization for kitchen tablets
 - [ ] WhatsApp order intake (screenshot → AI extraction)
 
@@ -346,7 +343,7 @@ WHERE order_number IS NULL;
 ## 📝 Files Modified
 
 ### Migration
-- `supabase/migrations/005_add_production_tracking.sql` ← **Run this first!**
+- `db/schema.sql` (order_items production columns)
 
 ### Authentication
 - `lib/auth/session.ts` ← Role-based sessions

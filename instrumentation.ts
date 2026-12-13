@@ -69,7 +69,7 @@ export async function register() {
     console.log('[agenda] schedulers started — digest 08:00, reminders hourly (Europe/Rome)');
 
     // Production board: items still 'new' after 24 h move to 'in_progress'.
-    // 02:00 UTC, the time the old pg_cron job on Supabase ran.
+    // 02:00 UTC.
     const { advanceNewToInProgress } = await import('./lib/orders/advance-status');
     cron.schedule(
       '0 2 * * *',

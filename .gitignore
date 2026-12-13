@@ -51,8 +51,7 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Supabase
-.supabase/
-
 .mcp.json
-supabase/.temp/
+
+# Python
+__pycache__/

@@ -1,13 +1,13 @@
 // Nightly database backup to R2 (Railway's own backups need a Pro workspace).
 // One gzipped JSON file per day: backups/db/YYYY-MM-DD.json.gz = { created_at, tables: { name: rows[] } }.
-// Restore: scripts/railway-cutover/load.py --from-backup <file> (same loader the Supabase move used).
+// Restore: db/restore.py <file> (see db/README.md).
 // /api/files only serves order-items/ and email-attachments/, so backups are never reachable from the site.
 import { gzipSync } from 'node:zlib';
 import { sql } from 'drizzle-orm';
 import { db } from './index';
 import { putObject, deleteObject } from '../storage/r2';
 
-// Parent tables first, the order load.py inserts them in.
+// Parent tables first, the order db/restore.py inserts them in.
 export const BACKUP_TABLES = [
   'clients', 'orders', 'order_items', 'checkout_attempts', 'financial_transactions', 'meetings',
   'order_emails', 'b2b_prospects', 'cake_configurations', 'user_profiles', 'academy_quiz_results',

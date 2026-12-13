@@ -1,5 +1,5 @@
 // Database schema (Railway Postgres). Keys are the column names (snake_case),
-// so rows look exactly like the old Supabase/PostgREST rows the UI expects.
+// so rows have exactly the shapes the UI expects.
 // Generated from the live database with drizzle-kit introspect, then:
 // numeric -> JS number, timestamptz -> ISO string "YYYY-MM-DDTHH:MM:SS.ffffff+00:00".
 import { pgTable, index, uniqueIndex, check, uuid, text, date, integer, numeric, jsonb, unique, doublePrecision, foreignKey, boolean } from "drizzle-orm/pg-core"

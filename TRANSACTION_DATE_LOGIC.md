@@ -155,7 +155,7 @@ createdAt: order.created_at // Use order date instead of today
 - **Transaction creation:** `lib/accounting/transactions.ts`
 - **Manual payment:** `app/api/admin/orders/[id]/mark-paid/route.ts`
 - **Stripe payment:** `app/api/webhooks/stripe/route.ts`
-- **Database schema:** `supabase/migrations/018_create_financial_transactions.sql`
+- **Database schema:** `db/schema.sql` (table `financial_transactions`) and `lib/db/schema.ts`
 
 ---
 

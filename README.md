@@ -90,10 +90,10 @@ A modern, full-stack bakery website built for a local bakery owner who needs an 
 - **Image CDN**: Sanity's native CDN with optimization
 
 ### **Database & Backend**
-- **Orders/Transactions**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth (owner login)
-- **Real-time**: Supabase subscriptions
-- **Storage**: Sanity (content images) + Supabase (order attachments if needed)
+- **Orders/Transactions**: PostgreSQL on Railway, queried with Drizzle ORM (`lib/db`, see `db/README.md`)
+- **Authentication**: iron-session cookie, one password per role (owner / cook / delivery)
+- **Storage**: Sanity (content images) + Cloudflare R2 bucket `bakemycake-files` (order photos, email attachments; private, signed links)
+- **Backups**: nightly JSON dump of every table to R2, 30 days kept
 
 ### **Third-Party Services**
 - **Payments**: Stripe Checkout
@@ -145,7 +145,7 @@ A modern, full-stack bakery website built for a local bakery owner who needs an 
          │                 │                 │
     ┌────▼─────┐     ┌─────▼──────┐    ┌────▼────────┐
     │          │     │            │    │             │
-    │  SANITY  │     │  SUPABASE  │    │   STRIPE    │
+    │  SANITY  │     │  RAILWAY   │    │   STRIPE    │
     │ CONTENT  │     │ PostgreSQL │    │  Payments   │
     │   LAKE   │     │            │    │             │
     │          │     │  Tables:   │    │ - Checkout  │
@@ -156,9 +156,9 @@ A modern, full-stack bakery website built for a local bakery owner who needs an 
     └──────────┘     └─────┬──────┘    └─────────────┘
                            │
                      ┌─────▼──────┐
-                     │  SUPABASE  │
-                     │    AUTH    │
-                     │ (Owner-only)│
+                     │ CLOUDFLARE │
+                     │  R2 files  │
+                     │ + backups  │
                      └────────────┘
 
     ┌────────────────────────────────────────────────┐
@@ -190,7 +190,7 @@ A modern, full-stack bakery website built for a local bakery owner who needs an 
 3. Next.js API creates Stripe Checkout Session
 4. Customer completes payment on Stripe
 5. Stripe sends webhook to `/api/webhooks/stripe`
-6. Order saved to Supabase
+6. Order saved to Postgres (Railway)
 7. Notifications sent:
    - Email to owner (Resend)
    - Telegram message to owner
@@ -266,10 +266,12 @@ bakemycake_website/
 │   │   ├── client.ts             # Sanity client config
 │   │   ├── queries.ts            # GROQ queries
 │   │   └── image-url.ts          # Image URL builder
-│   ├── supabase/
-│   │   ├── client.ts             # Supabase client
-│   │   ├── server.ts             # Server-side client
-│   │   └── types.ts              # Generated types
+│   ├── db/
+│   │   ├── index.ts              # Drizzle + postgres.js connection
+│   │   ├── schema.ts             # Tables (mirror of db/schema.sql)
+│   │   └── backup.ts             # Nightly backup to R2
+│   ├── storage/
+│   │   └── r2.ts                 # R2 uploads + signed links
 │   ├── stripe/
 │   │   └── client.ts             # Stripe client
 │   ├── email/
@@ -292,10 +294,7 @@ bakemycake_website/
 │   ├── sanity.config.ts          # Studio configuration
 │   └── sanity.cli.ts             # CLI configuration
 │
-├── supabase/                     # Supabase migrations
-│   └── migrations/
-│       ├── 001_create_orders.sql
-│       └── 002_create_order_items.sql
+├── db/                           # Database: schema.sql, restore, how-to (README)
 │
 ├── store/                        # State management
 │   └── cart-store.ts             # Zustand cart store
@@ -358,7 +357,7 @@ bakemycake_website/
 }
 ```
 
-### **Supabase Tables (Transactions)**
+### **Postgres Tables (Transactions)**
 
 #### **orders**
 ```sql
@@ -402,7 +401,7 @@ CREATE TABLE order_items (
 - Git
 - Railway account
 - Sanity account
-- Supabase account
+- Cloudflare account (R2)
 - Stripe account
 - Resend account
 - Telegram Bot Token
@@ -432,19 +431,12 @@ cd sanity
 npx sanity deploy
 ```
 
-### **3. Supabase Setup**
-1. Create project at supabase.com
-2. Run migrations:
-```bash
-# Install Supabase CLI
-npm install -g supabase
-
-# Link to project
-supabase link --project-ref <your-project-ref>
-
-# Push migrations
-supabase db push
-```
+### **3. Database Setup**
+1. Add a Postgres service to the Railway project and set `DATABASE_URL` on the web service
+   (`${{Postgres.DATABASE_URL}}`, private network).
+2. Load the schema once: `psql "$DATABASE_URL" -f db/schema.sql`
+3. Create the R2 bucket and a token scoped to it; set `R2_ENDPOINT`, `R2_BUCKET`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` on the web service.
 
 ### **4. Stripe Setup**
 1. Create account at stripe.com
@@ -505,19 +497,14 @@ npm run dev
 # Decline: 4000 0000 0000 0002
 
 # View webhooks in Stripe Dashboard
-# Check order in Supabase
+# Check the order in /admin/orders
 ```
 
 ### **Database Migrations**
 ```bash
-# Create new migration
-supabase migration new migration_name
-
-# Apply migrations
-supabase db push
-
-# Generate TypeScript types
-npm run generate:types
+# See db/README.md: plain SQL applied with psql, then mirrored into
+# db/schema.sql and lib/db/schema.ts
+python3 db/with-railway-db.py sh -c 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f change.sql'
 ```
 
 ### **Sanity Schema Changes**
@@ -553,7 +540,7 @@ railway init
 # Add environment variables in Railway dashboard
 # Or via CLI:
 railway variables set NEXT_PUBLIC_SANITY_PROJECT_ID=abc123
-railway variables set SUPABASE_URL=https://...
+railway variables set DATABASE_URL='${{Postgres.DATABASE_URL}}'
 # ... add all variables from .env.local
 ```
 
@@ -593,10 +580,13 @@ npx sanity deploy
 - **Pricing**: Free tier (3 users, 500k API requests/month)
 - **Dashboard**: https://manage.sanity.io
 
-### **Supabase**
-- **Purpose**: Order database, authentication
-- **Pricing**: Free tier (500MB database, 2GB bandwidth)
-- **Dashboard**: https://supabase.com/dashboard
+### **Railway Postgres**
+- **Purpose**: Order database (orders, clients, ledger, emails)
+- **Dashboard**: https://railway.com (Bake My Cake project, service `Postgres`)
+
+### **Cloudflare R2**
+- **Purpose**: Order photos, email attachments, nightly database backups
+- **Dashboard**: https://dash.cloudflare.com (bucket `bakemycake-files`)
 
 ### **Stripe**
 - **Purpose**: Payment processing
@@ -639,11 +629,13 @@ SANITY_API_TOKEN=your_write_token
 SANITY_API_VERSION=2024-01-01
 
 # ============================================
-# SUPABASE
+# DATABASE + FILES
 # ============================================
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
+DATABASE_URL=postgresql://user:password@host:port/railway
+R2_ENDPOINT=https://<account-id>.eu.r2.cloudflarestorage.com
+R2_BUCKET=bakemycake-files
+R2_ACCESS_KEY_ID=your_r2_key_id
+R2_SECRET_ACCESS_KEY=your_r2_secret
 
 # ============================================
 # STRIPE
@@ -792,7 +784,7 @@ messages/
 - [ ] Next.js project setup
 - [ ] Tailwind + shadcn/ui configuration
 - [ ] Sanity schema definitions
-- [ ] Supabase table creation
+- [ ] Database table creation
 - [ ] Environment configuration
 
 ### **Phase 2: Content Management** (Week 1-2)
@@ -848,7 +840,8 @@ messages/
 
 - **Next.js**: https://nextjs.org/docs
 - **Sanity**: https://www.sanity.io/docs
-- **Supabase**: https://supabase.com/docs
+- **Drizzle ORM**: https://orm.drizzle.team/docs
+- **Cloudflare R2**: https://developers.cloudflare.com/r2/
 - **Stripe**: https://stripe.com/docs
 - **Tailwind**: https://tailwindcss.com/docs
 - **shadcn/ui**: https://ui.shadcn.com
@@ -876,7 +869,6 @@ For questions or issues:
 - Email: dev@youremail.com
 - Documentation: This README
 - Sanity Support: https://www.sanity.io/help
-- Supabase Support: https://supabase.com/support
 
 ---
 

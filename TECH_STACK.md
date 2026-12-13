@@ -9,7 +9,8 @@ Comprehensive overview of technologies used and why they were chosen.
 **Hybrid Headless CMS + Traditional Backend**
 
 - **Content (Products)** → Sanity (Headless CMS)
-- **Transactions (Orders)** → Supabase (PostgreSQL)
+- **Transactions (Orders)** → PostgreSQL on Railway (Drizzle ORM)
+- **Files + backups** → Cloudflare R2
 - **Frontend** → Next.js (React Framework)
 - **Hosting** → Railway (PaaS)
 
@@ -59,22 +60,15 @@ Comprehensive overview of technologies used and why they were chosen.
 
 ---
 
-### **Database: Supabase (PostgreSQL)**
+### **Database: PostgreSQL on Railway**
 
-**Why Supabase?**
-- ✅ **PostgreSQL** - Industry-standard relational database
-- ✅ **Real-time Subscriptions** - Order updates in real-time
-- ✅ **Auto-generated APIs** - REST and GraphQL endpoints
-- ✅ **Built-in Auth** - For owner dashboard login
-- ✅ **Row-Level Security** - Fine-grained access control
-- ✅ **Free Tier** - 500MB database, generous for orders
-- ✅ **Hosted** - No server maintenance
+On Railway since 2026-12-13 (see `db/README.md`): the database runs in the same project as the site.
 
-**Alternatives Considered:**
-- ❌ **Firebase Firestore** - NoSQL, harder for relational order data
-- ❌ **PlanetScale** - Good but more expensive
-- ❌ **Self-hosted PostgreSQL** - More work, need to manage backups
-- ❌ **MongoDB** - NoSQL not ideal for transactional data
+- ✅ **PostgreSQL** - Same relational database as before, one Railway project with the site
+- ✅ **Drizzle ORM** - Typed queries (`lib/db/schema.ts`), real transactions for order + items
+- ✅ **Private network** - The site reaches the database inside Railway
+- ✅ **Backups** - Nightly JSON dump of every table to R2, 30 days kept (`lib/db/backup.ts`)
+- ✅ **Files on R2** - Order photos and email attachments in a private bucket, signed links
 
 **Use Case:** Orders, Order Items, Customer Data
 
@@ -222,7 +216,7 @@ Owner → Sanity Studio → Sanity Cloud → Next.js (ISR) → Customer
 ### **Order Flow**
 ```
 Customer → Cart → Stripe Checkout → Webhook → 
-  → Save to Supabase
+  → Save to Postgres
   → Email via Resend
   → Telegram Notification
   → Confirmation to Customer
@@ -236,7 +230,6 @@ Customer → Cart → Stripe Checkout → Webhook →
 | Service | Plan | Cost |
 |---------|------|------|
 | Sanity | Free | $0 |
-| Supabase | Free | $0 |
 | Railway | Trial | $0 |
 | Stripe | Test Mode | $0 |
 | Resend | Free | $0 |
@@ -248,8 +241,8 @@ Customer → Cart → Stripe Checkout → Webhook →
 | Service | Plan | Cost |
 |---------|------|------|
 | Sanity | Free | $0 |
-| Supabase | Free | $0 |
-| Railway | Pay-as-you-go | $5-20 |
+| Railway (site + Postgres) | Pay-as-you-go | $5-20 |
+| Cloudflare R2 | Pay-as-you-go | < $1 |
 | Stripe | Per transaction | 2.9% + $0.30 |
 | Resend | Free (3k emails) | $0 |
 | Telegram | - | $0 |
@@ -261,7 +254,7 @@ Customer → Cart → Stripe Checkout → Webhook →
 ## 🔐 Security Considerations
 
 ### **Authentication**
-- **Owner Login:** Supabase Auth (email + password)
+- **Admin Login:** iron-session cookie, one password per role (owner / cook / delivery)
 - **Studio Access:** Sanity's built-in auth
 - **No Customer Auth:** Checkout as guest
 
@@ -270,13 +263,13 @@ Customer → Cart → Stripe Checkout → Webhook →
 - ✅ Environment variables for secrets
 - ✅ Stripe handles card data (PCI compliant)
 - ✅ API routes rate-limited
-- ✅ Supabase RLS policies
+- ✅ Database only reachable by the site (no browser access); files only through admin-signed links
 - ✅ CORS configured properly
 
 ### **Best Practices**
 - Webhook signature verification
 - Server-side validation
-- SQL injection prevention (Supabase handles)
+- SQL injection prevention (Drizzle parameterises every query)
 - XSS protection (React handles)
 - CSRF tokens (Next.js handles)
 
@@ -294,8 +287,8 @@ Customer → Cart → Stripe Checkout → Webhook →
 ### **Backend**
 - ✅ **Sanity CDN** - Global content delivery
 - ✅ **Edge Functions** - Deploy API routes to edge (if needed)
-- ✅ **Database Indexing** - Fast queries on Supabase
-- ✅ **Connection Pooling** - Supabase handles
+- ✅ **Database Indexing** - Indexes in `db/schema.sql`
+- ✅ **Connection Pooling** - postgres.js pool in `lib/db/index.ts`
 
 ### **Expected Performance**
 - **Time to First Byte (TTFB):** < 200ms
@@ -311,17 +304,17 @@ Customer → Cart → Stripe Checkout → Webhook →
 ### **Can Handle:**
 - ✅ 1,000+ concurrent users
 - ✅ 10,000+ products (Sanity)
-- ✅ 100,000+ orders (Supabase)
+- ✅ 100,000+ orders (Postgres)
 - ✅ High traffic spikes (Railway auto-scales)
 
 ### **Bottlenecks (Unlikely for Bakery):**
 - Sanity API calls (500k/month free)
-- Supabase database size (500MB free)
+- Postgres volume size (5 GB on Railway, can grow)
 - Railway compute resources
 
 ### **Scaling Path:**
 - Sanity: Upgrade to Growth ($99/month) for 5M requests
-- Supabase: Upgrade to Pro ($25/month) for 8GB database
+- Postgres: grow the Railway volume; Railway Pro adds managed backups
 - Railway: Auto-scales with usage-based pricing
 
 ---
@@ -447,9 +440,10 @@ Tailwind's default scale (0.25rem base unit)
 - [Sanity Docs](https://www.sanity.io/docs)
 - [GROQ Cheat Sheet](https://www.sanity.io/docs/query-cheat-sheet)
 
-### **Supabase**
-- [Supabase Docs](https://supabase.com/docs)
-- [JavaScript Client](https://supabase.com/docs/reference/javascript)
+### **Database**
+- [Drizzle ORM Docs](https://orm.drizzle.team/docs)
+- [Railway Postgres](https://docs.railway.com/guides/postgresql)
+- [Cloudflare R2](https://developers.cloudflare.com/r2/)
 
 ### **Stripe**
 - [Stripe Docs](https://stripe.com/docs)

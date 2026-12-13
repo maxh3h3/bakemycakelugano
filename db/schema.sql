@@ -1,6 +1,5 @@
--- Railway Postgres schema: the Supabase public schema rebuilt from its catalog
--- (2026-12-13), without Supabase auth (auth.users FKs, handle_new_user) and RLS,
--- plus the Academy quiz table. Run once on the empty database.
+-- The whole database schema (Railway Postgres). Run once on an empty database.
+-- Keep it in step with lib/db/schema.ts: every schema change goes in both (see db/README.md).
 
 -- extensions
 

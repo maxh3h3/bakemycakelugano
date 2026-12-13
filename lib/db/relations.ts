@@ -1,4 +1,4 @@
-// Relation names match the nested keys supabase-js returned (clients, orders, order_items).
+// Relation names are the nested keys the UI reads (clients, orders, order_items).
 import { relations } from "drizzle-orm/relations";
 import { clients, meetings, orders, checkout_attempts, order_items, financial_transactions, order_emails } from "./schema";
 

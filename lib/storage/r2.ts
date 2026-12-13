@@ -1,4 +1,4 @@
-// Cloudflare R2 (bucket bakemycake-files, EU), replacing Supabase storage.
+// Cloudflare R2 (bucket bakemycake-files, EU): order photos and email attachments.
 // The bucket is private: files are read through short-lived links signed here, on the server.
 // What the database stores is the object key (e.g. "order-items/123.jpg"), never a URL.
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
