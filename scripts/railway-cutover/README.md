@@ -4,27 +4,34 @@ The code on `feat/railway-postgres-r2` talks only to `DATABASE_URL` (Railway
 Postgres) and R2 (`bakemycake-files`). These steps move the data across. Pick
 a quiet hour; the site is in maintenance for ~15 minutes (steps 4–8).
 
-## Before the night
-1. Railway, Bake My Cake project: add a **Postgres** service, backups on.
-2. Apply the schema once: `psql "$RAILWAY_DATABASE_PUBLIC_URL" -f scripts/railway-cutover/schema.sql`
-3. Copy the files early (most of the 432 MB):
-   `./scripts/railway-cutover/export.sh` then `npx tsx scripts/railway-cutover/copy-files.ts`
-4. Web service variables (CLI, stdin): `DATABASE_URL=${{Postgres.DATABASE_URL}}`
-   and `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+## Before the night (done 2026-12-13)
+1. Railway, Bake My Cake project: **Postgres** service (f2c97b22, Postgres 18,
+   europe-west4) with a public TCP proxy for loading from the Mac. No backups:
+   Railway backup schedules need a Pro workspace.
+2. `schema.sql` applied (11 tables, 5 triggers, empty).
+3. Web service variables set without a deploy: `DATABASE_URL=${{Postgres.DATABASE_URL}}`
+   and the four `R2_*`. The Supabase variables stay until Supabase is deleted.
+4. Files copied early with `copy-files.ts`.
 
-## The night
-5. Stop writes: pause the Stripe webhook endpoint in the Stripe Dashboard and
-   put the site in maintenance (or accept that no orders come in at 3 am).
-6. `./scripts/railway-cutover/export.sh` (fresh export of every table + file list)
-7. `npx tsx scripts/railway-cutover/copy-files.ts` (only what's new since step 3)
-8. `DATABASE_URL="$RAILWAY_DATABASE_PUBLIC_URL" python3 scripts/railway-cutover/load.py`
-   — every table must print `exported N, loaded N`.
-9. `psql "$RAILWAY_DATABASE_PUBLIC_URL" -f scripts/railway-cutover/rewrite-file-urls.sql`
-   (Supabase file links → `/api/files/...`; fails if any link is left)
-10. Deploy the branch, then check in the admin: orders, production, a cake
-    photo, an email attachment. Live Stripe can't take a test card, so watch
-    the next real order come through the webhook.
-11. Re-enable the Stripe webhook; Stripe re-sends anything it queued.
+Railway's public connection URL: this template has no DATABASE_PUBLIC_URL, so
+build it from PGUSER/PGPASSWORD/PGDATABASE + RAILWAY_TCP_PROXY_DOMAIN/PORT
+(`railway variables --service Postgres --json`), never printed.
+
+## The night (late, when no one uses the admin or orders)
+5. Note the time, then `./export.sh` (every table + file list, read-only).
+6. `npx tsx copy-files.ts` (only files new since the early copy).
+7. `DATABASE_URL=<railway public> python3 load.py` — every table must print
+   `exported N, loaded N`.
+8. `psql <railway public> -f rewrite-file-urls.sql` (fails if a Supabase link is left).
+9. Merge `feat/railway-postgres-r2` into `main` and push: Railway builds and
+   swaps in the new site (~3–5 min). Until the swap the old site still writes
+   to Supabase.
+10. `DATABASE_URL=<railway public> python3 delta-check.py <time from step 5>`:
+    lists anything Supabase got after the export; copy those rows by hand.
+    Incoming emails need nothing: the new site re-reads 30 days of the
+    mailbox at boot and stores what it doesn't have.
+11. Check in the admin: orders, production, a cake photo, an email
+    attachment. Live Stripe can't take a test card: watch the next real order.
 
 ## After
 - Supabase stays read-only for a week (fallback: point the old deployment back),
