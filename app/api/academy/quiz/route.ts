@@ -120,5 +120,7 @@ export async function POST(request: NextRequest) {
     ].join('\n'),
   }).catch(() => {});
 
-  return NextResponse.json({ ok: true, emailStatus, saved: Boolean(row), report: shown });
+  // The answers go by email only: the page gets the report without them.
+  const { review: _emailOnly, ...onPage } = shown;
+  return NextResponse.json({ ok: true, emailStatus, saved: Boolean(row), report: onPage });
 }

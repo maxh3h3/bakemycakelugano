@@ -1,11 +1,11 @@
 // Bake My Cake Academy quiz: every text a participant reads and every scoring rule.
-// Eight knowledge questions on photos of our own cakes (one right answer each, explained after
-// the answer, two per area), then five questions about the person, taken from the first quiz:
+// Eight knowledge questions written by Bake My Cake, on photos of our own cakes (one right answer
+// each, explained after the answer, two per area), then five questions about the person, taken from the first quiz:
 // they qualify the lead (how often, how sure, what for, how serious). The result shows the score,
 // the level and the wrong answers with their explanation; nothing else.
 // Italian only for now: the Academy and its ads are in Italian.
 
-export const QUIZ_VERSION = 'academy-q2-2026-12';
+export const QUIZ_VERSION = 'academy-q3-2026-12';
 export const PRIVACY_NOTICE_VERSION = 'academy-privacy-draft-2026-12';
 
 export type AreaKey = 'basi' | 'cottura' | 'decorazione' | 'evento';
@@ -38,13 +38,13 @@ export const LETTERS: Letter[] = ['A', 'B', 'C', 'D', 'E'];
 
 export const LANDING = {
   brand: 'Bake My Cake Academy',
-  headline: 'Quanto ne sai davvero di torte?',
+  headline: 'Quanto ne sai davvero di pasticceria?',
   subtitle:
-    '8 domande sulle torte che prepariamo ogni giorno nel nostro laboratorio. Dopo ogni risposta ti spieghiamo il perché: impari qualcosa anche quando sbagli.',
+    '8 domande per mettere alla prova le tue conoscenze, dalla preparazione alla decorazione delle torte.',
   benefits: [
     'Domande vere, sulle foto delle nostre torte.',
-    'La spiegazione della pasticcera dopo ogni risposta.',
-    'Il tuo punteggio, con le risposte da ripassare.',
+    'Il tuo punteggio e il tuo livello, subito.',
+    'Le risposte giuste, con la spiegazione della pasticcera, via email.',
   ],
   trust: ['Gratuito', '3 minuti', 'Dal principiante alla professionista'],
   cta: 'Inizia il test',
@@ -66,93 +66,93 @@ export const AREAS: Record<AreaKey, { label: string }> = {
 export const AREA_ORDER: AreaKey[] = ['basi', 'cottura', 'decorazione', 'evento'];
 
 export const QUESTIONS: Question[] = [
-  { id: 'k_sponge', kind: 'knowledge', area: 'basi', correct: 'B',
+  { id: 'k_air', kind: 'knowledge', area: 'basi', correct: 'B',
     image: '/images/academy/q01.jpg', imageAlt: 'Una fetta di torta alla vaniglia con strati di pan di Spagna e crema', caption: 'Torta alla vaniglia · pan di Spagna e crema Chantilly',
-    title: 'Nel pan di Spagna classico non c’è lievito. Cosa lo fa crescere in forno?',
+    title: 'Che cosa permette al pan di Spagna classico di lievitare senza l’aggiunta di lievito?',
     answers: [
-      'Il latte caldo aggiunto all’impasto.',
-      'L’aria incorporata montando a lungo uova e zucchero.',
-      'Il burro fuso, che in forno crea vapore.',
-      'La farina setacciata due volte.',
+      'Lo zucchero.',
+      'L’aria incorporata durante la montatura delle uova.',
+      'L’alta temperatura del forno.',
+      'La farina.',
     ],
-    explain: 'Montando uova e zucchero per 10–15 minuti si formano milioni di bollicine d’aria: in forno si espandono e la base cresce. Per questo la farina si incorpora a mano, dal basso verso l’alto: se smonti l’impasto, perdi il tuo unico “lievito”.' },
+    explain: 'Montando a lungo le uova si formano tantissime bollicine d’aria: in forno si espandono e fanno crescere l’impasto. Per questo la farina si incorpora piano, a mano, senza smontare la massa.' },
 
-  { id: 'k_carrot', kind: 'knowledge', area: 'basi', correct: 'C',
-    image: '/images/academy/q02.jpg', imageAlt: 'Torta di carote con crema al formaggio e granella', caption: 'Torta di carote alla cannella',
-    title: 'Nella nostra torta di carote c’è anche l’olio, non solo il burro. Perché?',
+  { id: 'k_cutting', kind: 'knowledge', area: 'cottura', correct: 'C',
+    image: '/images/academy/q02.jpg', imageAlt: 'Torta di carote a strati con crema al formaggio e granella', caption: 'Torta di carote · strati tagliati e farciti',
+    title: 'Si può tagliare il pan di Spagna in strati subito dopo la cottura?',
     answers: [
-      'Perché costa meno.',
-      'Perché cuoce più in fretta.',
-      'Perché la torta resta morbida anche appena tolta dal frigo.',
-      'Perché il burro coprirebbe il sapore della cannella.',
+      'Sì, quando è ancora caldo.',
+      'Sì, appena si raffredda.',
+      'È meglio lasciarlo riposare per qualche ora, affinché la sua struttura si stabilizzi.',
+      'Sì, se si utilizza un coltello apposito.',
     ],
-    explain: 'Il burro diventa duro sotto i 15–20 °C, l’olio resta liquido anche in frigo. Una torta farcita con crema al formaggio va conservata al fresco: con l’olio nell’impasto la base resta umida e soffice anche fredda.' },
+    explain: 'Appena cotto, l’interno è ancora fragile e si sbriciola sotto il coltello. Dopo qualche ora di riposo, ben coperto, la mollica si assesta e si taglia in strati netti e regolari.' },
 
-  { id: 'k_medovik', kind: 'knowledge', area: 'cottura', correct: 'A',
-    image: '/images/academy/q03.jpg', imageAlt: 'Torta Medovik ricoperta di briciole al miele e frutti di bosco', caption: 'Medovik, la torta di miele',
-    title: 'Il Medovik ha strati sottili di pasta al miele, quasi croccanti appena cotti. Cosa li rende morbidi?',
+  { id: 'k_soda', kind: 'knowledge', area: 'basi', correct: 'C',
+    image: '/images/academy/q06.jpg', imageAlt: 'Cupcake al cioccolato decorati con succulente in crema al burro', caption: 'Cupcake al cioccolato · succulente in crema al burro',
+    title: 'Qual è la differenza tra il bicarbonato di sodio e il lievito per dolci?',
     answers: [
-      'Una notte di riposo in frigo, mentre assorbono la crema.',
-      'Una bagna di sciroppo prima di servire.',
-      'Una seconda cottura a forno basso.',
-      'La cottura a bagnomaria.',
+      'Il bicarbonato ha sempre un effetto lievitante più forte.',
+      'Non c’è alcuna differenza.',
+      'Il bicarbonato necessita di un ingrediente acido, mentre il lievito per dolci lo contiene già.',
+      'Il bicarbonato si utilizza solo per le torte al cioccolato.',
     ],
-    explain: 'I dischi al miele escono dal forno asciutti, quasi come biscotti. Una volta montata la torta, la crema alla panna acida passa negli strati per 8–12 ore: è il riposo a creare quella consistenza morbida. Il Medovik del giorno dopo è sempre più buono.' },
+    explain: 'Il bicarbonato sviluppa gas solo a contatto con un acido, come yogurt, latticello, cacao naturale o miele. Il lievito per dolci contiene già sia il bicarbonato sia l’acido.' },
 
-  { id: 'k_cheesecake', kind: 'knowledge', area: 'cottura', correct: 'D',
-    image: '/images/academy/q04.jpg', imageAlt: 'New York cheesecake liscia, decorata con frutti di bosco', caption: 'New York Cheesecake: superficie liscia, senza crepe',
-    title: 'La tua cheesecake al forno esce con una grossa crepa in superficie. Qual è la causa più probabile?',
+  { id: 'k_settle', kind: 'knowledge', area: 'decorazione', correct: 'D',
+    image: '/images/academy/lambeth-wedding.jpg', imageAlt: 'Torta nuziale a tre piani in stile Lambeth, decorata in crema al burro', caption: 'Torta nuziale in stile Lambeth · crema al burro',
+    title: 'Quando è meglio stuccare e decorare una torta dopo averla assemblata?',
     answers: [
-      'Hai usato poco zucchero.',
-      'Hai usato un formaggio troppo grasso.',
-      'La base di biscotto era troppo sottile.',
-      'Hai montato troppa aria nell’impasto e il forno era troppo caldo.',
+      'Subito dopo l’assemblaggio.',
+      'Dopo 30 minuti.',
+      'Dopo 1–2 ore.',
+      'Dopo averla lasciata stabilizzare in frigorifero per 10–12 ore, preferibilmente per tutta la notte.',
     ],
-    explain: 'La cheesecake è una crema cotta, non una torta da far crescere: si mescola piano, senza montare. Con troppa aria si gonfia in forno, poi si abbassa e si crepa; il calore forte e gli sbalzi di temperatura fanno il resto. Forno basso e raffreddamento lento, nel forno spento con lo sportello socchiuso.' },
+    explain: 'Appena montata, la torta si assesta ancora: gli strati scendono e la crema si sposta. Dopo una notte in frigo è compatta, e la stuccatura resta dritta e liscia, senza rigonfiamenti sui bordi.' },
 
-  { id: 'k_crumbcoat', kind: 'knowledge', area: 'decorazione', correct: 'B',
+  { id: 'k_oven', kind: 'knowledge', area: 'cottura', correct: 'C',
+    image: '/images/academy/school-masterclass.jpg', imageAlt: 'Una masterclass nel laboratorio di Bake My Cake', caption: 'Una masterclass nel nostro laboratorio',
+    title: 'Perché è sconsigliato aprire il forno all’inizio della cottura del pan di Spagna?',
+    answers: [
+      'Perché il pan di Spagna potrebbe seccarsi.',
+      'Perché potrebbe dorarsi in modo non uniforme.',
+      'Perché il pan di Spagna potrebbe sgonfiarsi.',
+      'Perché potrebbero formarsi delle crepe sulla superficie.',
+    ],
+    explain: 'Nei primi minuti l’impasto sta in piedi solo grazie all’aria delle uova. Se entra aria fredda, le bollicine si contraggono prima che la struttura si fissi e il pan di Spagna si sgonfia.' },
+
+  { id: 'k_supports', kind: 'knowledge', area: 'evento', correct: 'C',
     image: '/images/academy/q05.jpg', imageAlt: 'Torta nuziale a tre piani semi-naked con fiori freschi', caption: 'Torta a tre piani in stile semi-naked',
-    title: 'Su questa torta si vede un velo sottile di crema. Nelle torte lisce si stende prima della copertura finale, poi si mette in frigo. A cosa serve?',
+    title: 'A cosa servono i supporti interni nelle torte a più piani?',
     answers: [
-      'A dare più sapore alla torta.',
-      'A fissare le briciole, così la copertura finale resta pulita.',
-      'A far aderire le decorazioni di cialda.',
-      'A far sembrare la torta più alta.',
+      'A tenere uniti gli strati di pan di Spagna.',
+      'A facilitare il taglio della torta.',
+      'A evitare che il peso dei piani superiori deformi quelli inferiori.',
+      'A far raffreddare la torta più velocemente.',
     ],
-    explain: 'Si chiama crumb coat, o prima stuccatura. Il velo di crema intrappola le briciole e riempie i difetti; dopo 20–30 minuti in frigo è sodo, e lo strato finale si stende liscio, con bordi netti e senza puntini di pan di Spagna. Una torta semi-naked è proprio questo strato, lasciato a vista.' },
+    explain: 'Pan di Spagna e crema non reggono il peso di un altro piano. I supporti, tagliati all’altezza esatta del piano di sotto, portano il peso fino alla base, così i piani inferiori non si schiacciano.' },
 
-  { id: 'k_buttercream', kind: 'knowledge', area: 'decorazione', correct: 'C',
-    image: '/images/academy/q06.jpg', imageAlt: 'Cupcake al cioccolato decorati con succulente in crema al burro', caption: 'Cupcake Succulenti · fiori in crema al burro',
-    title: 'Stai facendo fiori in crema al burro come questi, ma i petali si afflosciano. Cosa fai?',
+  { id: 'k_undercoat', kind: 'knowledge', area: 'decorazione', correct: 'C',
+    image: '/images/academy/q09.jpg', imageAlt: 'Torta di compleanno con leone, elefante e tigre modellati in pasta di zucchero', caption: 'Torta Safari Friends · figure in pasta di zucchero',
+    title: 'Quale crema è più indicata per stuccare una torta prima di rivestirla con la pasta di zucchero?',
     answers: [
-      'Aggiungi un cucchiaio di latte.',
-      'Monti la crema più a lungo, a velocità alta.',
-      'Metti crema e sac à poche 10–15 minuti in frigo.',
-      'Aggiungi un po’ di farina per addensarla.',
+      'Panna montata.',
+      'Crema pasticcera.',
+      'Ganache al cioccolato o crema al burro stabile.',
+      'Crema a base di Philadelphia.',
     ],
-    explain: 'La crema è troppo calda: anche il calore delle mani la scalda dentro la sac à poche. Un breve passaggio in frigo la rassoda e i petali tornano netti. Il latte la ammorbidisce ancora di più, e montarla a lungo la scalda.' },
+    explain: 'La pasta di zucchero è pesante e mostra ogni difetto. Ganache e crema al burro in frigo diventano sode e lisce e la reggono. Panna e creme morbide cedono, e l’umidità fa sudare la pasta di zucchero.' },
 
-  { id: 'k_tiers', kind: 'knowledge', area: 'evento', correct: 'B',
-    image: '/images/academy/q08.jpg', imageAlt: 'Torta azzurra a due piani con mongolfiere e nuvole', caption: 'Sweet Sky Cake · due piani',
-    title: 'In una torta a due piani, cosa impedisce al piano di sopra di sprofondare in quello di sotto?',
+  { id: 'k_modelling', kind: 'knowledge', area: 'evento', correct: 'B',
+    image: '/images/academy/q08.jpg', imageAlt: 'Torta azzurra a due piani con orsetto, nuvole e mongolfiere', caption: 'Sweet Sky Cake · orsetto e nuvole modellati a mano',
+    title: 'Qual è la principale differenza tra il cioccolato plastico e la pasta di zucchero?',
     answers: [
-      'Una crema più dura tra i due piani.',
-      'Dei supporti nel piano di sotto e un disco rigido sotto ogni piano.',
-      'Un pan di Spagna più compatto in basso.',
-      'Montare i piani solo all’ultimo minuto.',
+      'Soltanto il colore.',
+      'Il cioccolato plastico è a base di cioccolato, mentre la pasta di zucchero è a base di zucchero.',
+      'Il cioccolato plastico non può essere utilizzato per modellare delle figure.',
+      'Non c’è alcuna differenza.',
     ],
-    explain: 'Il pan di Spagna non regge il peso di un altro piano. Nel piano inferiore si inseriscono dei supporti (cannucce rigide o pilastrini) tagliati alla sua altezza esatta, e ogni piano poggia su un disco di cartone: il peso scende sui supporti, non sulla torta. Per le torte alte o da trasportare si aggiunge un’asta centrale.' },
-
-  { id: 'k_fondant', kind: 'knowledge', area: 'evento', correct: 'A',
-    image: '/images/academy/q09.jpg', imageAlt: 'Torta di compleanno con leone, elefante e tigre modellati in pasta di zucchero', caption: 'Torta Safari Friends · figure modellate a mano',
-    title: 'Queste figure sono modellate a mano in pasta di zucchero. Qual è il loro peggior nemico?',
-    answers: [
-      'L’umidità.',
-      'Il freddo.',
-      'Il contatto con il cioccolato.',
-      'Il tempo: dopo un giorno si sbriciolano.',
-    ],
-    explain: 'La pasta di zucchero è quasi solo zucchero, e lo zucchero attira l’acqua. Con l’umidità, o con la condensa quando esce dal frigo, diventa lucida e appiccicosa e le figure si deformano. Per questo si modellano qualche giorno prima, si lasciano asciugare all’aria in una scatola e si mettono sulla torta il più tardi possibile.' },
+    explain: 'Il cioccolato plastico è cioccolato con sciroppo di glucosio: sa di cioccolato e si ammorbidisce col calore delle mani. La pasta di zucchero è quasi solo zucchero: più elastica, si stende più sottile.' },
 
   // ---- About the person (wording from the first quiz) ----
   { id: 'baking_frequency', kind: 'profile', intro: 'Ora qualche domanda su di te.',
@@ -199,10 +199,6 @@ export const QUIZ_UI = {
   next: 'Continua',
   finish: 'Vedi il risultato',
   counter: (n: number, total: number) => `Domanda ${n} di ${total}`,
-  right: 'Esatto!',
-  wrong: 'Non proprio.',
-  rightAnswer: 'La risposta giusta:',
-  score: (n: number, of: number) => `${n} ${n === 1 ? 'risposta giusta' : 'risposte giuste'} su ${of}`,
 };
 
 // Level by right answers out of 8: up to 2, 4, 6, 8.
@@ -257,12 +253,12 @@ export const GOALS: Record<string, string> = {
 // ---------- Screens ----------
 export const EMAIL_UI = {
   title: 'Il tuo risultato è pronto!',
-  text: 'Lascia la tua email: vedi subito il punteggio qui, e ti mandiamo il risultato con tutte le spiegazioni da tenere.',
+  text: 'Lascia la tua email: qui vedi subito il punteggio, e ti mandiamo le risposte giuste con la spiegazione di ogni domanda.',
   listTitle: 'Riceverai gratuitamente:',
   list: [
     'Il tuo punteggio e il tuo livello.',
     'Il risultato per ogni area.',
-    'Le domande da ripassare, con la spiegazione.',
+    'Le risposte giuste, con la spiegazione di ogni domanda.',
   ],
   image: { src: '/images/academy/school-hands.jpg', alt: 'Cupcake al cioccolato decorati a mano nel laboratorio di Bake My Cake' },
   label: 'Il tuo indirizzo email',
@@ -279,16 +275,15 @@ export const EMAIL_UI = {
 };
 
 export const REPORT_UI = {
-  emailSent: (email: string) => `Ti abbiamo inviato il risultato a ${email}. Se non lo trovi, guarda anche nello spam.`,
-  emailNotSent: 'Non siamo riusciti a inviarti l’email adesso: il tuo risultato è qui sotto, completo. Ti scriveremo appena possibile.',
+  emailSent: (email: string) => `Le risposte giuste, con la spiegazione di ogni domanda, sono nella tua email: ti abbiamo scritto a ${email}. Se non la trovi, guarda anche nello spam.`,
+  emailNotSent: 'Non siamo riusciti a inviarti l’email adesso: ti scriveremo appena possibile con le risposte e le spiegazioni.',
   scoreEyebrow: 'Il tuo punteggio',
   scoreOf: (n: number, total: number) => `${n} su ${total}`,
   level: 'Il tuo livello',
   goal: 'Il tuo obiettivo',
   areas: 'Le tue aree',
   areaValue: (right: number, of: number) => `${right} su ${of}`,
-  review: 'Le domande da ripassare',
-  reviewNone: 'Nessun errore: hai risposto bene a tutte le domande. Complimenti!',
+  review: 'Le risposte, con la spiegazione',
   yourAnswer: 'La tua risposta',
   rightAnswer: 'Risposta giusta',
   academyTitle: 'Bake My Cake Academy',

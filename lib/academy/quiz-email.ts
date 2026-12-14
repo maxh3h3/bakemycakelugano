@@ -23,12 +23,10 @@ export function renderQuizEmail(r: QuizReport) {
   const areaRows = r.areas.map((a) => `<tr><td style="padding:10px 0;border-bottom:1px solid ${C.line};font:400 15px/1.4 ${SANS};color:${C.cocoa}">${esc(a.label)}</td>
     <td align="right" style="padding:10px 0;border-bottom:1px solid ${C.line};font:400 18px/1.4 ${SERIF};color:${a.right === a.of ? C.cocoa : C.roseDeep}">${esc(a.value)}</td></tr>`).join('');
 
-  const review = r.review.length
-    ? r.review.map((q) => card(`<p style="margin:0 0 10px;font:400 17px/1.4 ${SERIF};color:${C.cocoa}">${esc(q.title)}</p>
-        ${p(`${REPORT_UI.yourAnswer}: ${q.yours}`, `color:${C.roseDeep};margin-bottom:4px;`)}
-        ${p(`${REPORT_UI.rightAnswer}: ${q.right}`, 'font-weight:600;')}
-        ${p(q.explain, `margin:0;color:${C.cocoaSoft};font-size:14px;`)}`)).join('')
-    : p(REPORT_UI.reviewNone);
+  const review = r.review.map((q, i) => card(`<p style="margin:0 0 10px;font:400 17px/1.4 ${SERIF};color:${C.cocoa}">${i + 1}. ${esc(q.title)}</p>
+        ${q.ok ? '' : p(`${REPORT_UI.yourAnswer}: ${q.yours}`, `color:${C.roseDeep};margin-bottom:4px;`)}
+        ${p(`${q.ok ? '✓ ' : ''}${REPORT_UI.rightAnswer}: ${q.right}`, 'font-weight:600;')}
+        ${p(q.explain, `margin:0;color:${C.cocoaSoft};font-size:14px;`)}`)).join('');
 
   const html = `<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(EMAIL_SUBJECT)}</title>
@@ -70,7 +68,7 @@ export function renderQuizEmail(r: QuizReport) {
     `${REPORT_UI.goal}: ${r.goal}`, '',
     REPORT_UI.areas.toUpperCase(), ...r.areas.map((a) => `- ${a.label}: ${a.value}`), '',
     REPORT_UI.review.toUpperCase(),
-    ...(r.review.length ? r.review.flatMap((q) => [q.title, `  ${REPORT_UI.yourAnswer}: ${q.yours}`, `  ${REPORT_UI.rightAnswer}: ${q.right}`, `  ${q.explain}`, '']) : [REPORT_UI.reviewNone, '']),
+    ...r.review.flatMap((q, i) => [`${i + 1}. ${q.title}`, ...(q.ok ? [] : [`  ${REPORT_UI.yourAnswer}: ${q.yours}`]), `  ${REPORT_UI.rightAnswer}: ${q.right}`, `  ${q.explain}`, '']),
     REPORT_UI.academy, '', REPORT_UI.closing.join('\n'), '',
     'Per non ricevere più comunicazioni o cancellare i tuoi dati, rispondi a questa email o scrivi a info@bakemycakelugano.ch.',
     'Bake My Cake Sagl · Via Selva 4, 6900 Massagno (Svizzera)',

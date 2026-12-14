@@ -3,18 +3,18 @@
 // The Academy quiz: landing → 8 knowledge questions (photo, answer, explanation) → 5 questions
 // about the person → email → result. Progress is kept on the device, so a reload or a closed
 // Instagram browser picks up where the person left off.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  QUESTIONS, KNOWLEDGE, LETTERS, LANDING, QUIZ_UI, EMAIL_UI, PRIVACY, QUIZ_VERSION,
+  QUESTIONS, LETTERS, LANDING, QUIZ_UI, EMAIL_UI, PRIVACY, QUIZ_VERSION,
   type KnowledgeQuestion,
 } from '@/lib/academy/quiz-content';
 import { isAnswered, isComplete, type Answers, type QuizReport } from '@/lib/academy/quiz-engine';
 import QuizResult from './QuizResult';
 
 type Screen = 'landing' | 'quiz' | 'email' | 'result';
-type ShownReport = Omit<QuizReport, 'record'>;
+type ShownReport = Omit<QuizReport, 'record' | 'review'>;
 
 interface Progress {
   version: string;
@@ -155,14 +155,7 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
   const value = state.answers[q.id];
   const answered = isAnswered(q, value);
   const knowledge = q.kind === 'knowledge' ? (q as KnowledgeQuestion) : null;
-  const feedback = useRef<HTMLDivElement>(null);
   const next = QUESTIONS[index + 1];
-
-  const rightSoFar = useMemo(
-    () => KNOWLEDGE.filter((k) => state.answers[k.id] === k.correct).length,
-    [state.answers],
-  );
-  const doneSoFar = KNOWLEDGE.filter((k) => state.answers[k.id]).length;
 
   const advance = () => {
     if (index < total - 1) goTo({ step: index + 1 });
@@ -171,10 +164,8 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
 
   const choose = (letter: string) => {
     if (knowledge) {
-      // The first answer counts: once given, it is locked and explained.
-      if (answered) return;
+      // No reveal: the right answers and explanations arrive by email.
       update({ answers: { ...state.answers, [q.id]: letter } });
-      setTimeout(() => feedback.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
       return;
     }
     const first = !answered;
@@ -194,7 +185,6 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
       </div>
       <div className="mt-3 flex items-baseline justify-between text-[13px] text-[#7A665E]">
         <span>{QUIZ_UI.counter(index + 1, total)}</span>
-        {doneSoFar > 0 && <span>{QUIZ_UI.score(rightSoFar, doneSoFar)}</span>}
       </div>
 
       {knowledge && (
@@ -219,11 +209,7 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
           const picked = value === letter;
           let look = 'border-[#49362F]/15 bg-white hover:border-[#B88B82]';
           let mark = letter.toLowerCase();
-          if (knowledge && answered) {
-            if (letter === knowledge.correct) { look = 'border-emerald-500 bg-emerald-50'; mark = '✓'; }
-            else if (picked) { look = 'border-red-300 bg-red-50'; mark = '✕'; }
-            else look = 'border-[#49362F]/10 bg-white/60 opacity-60';
-          } else if (picked) {
+          if (picked) {
             look = 'border-[#49362F] bg-[#F3E6E1]';
           }
           return (
@@ -231,7 +217,6 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
               key={letter}
               role="radio"
               aria-checked={picked}
-              disabled={!!knowledge && answered}
               onClick={() => choose(letter)}
               className={`flex w-full items-start gap-3 rounded-2xl border-2 px-4 py-3.5 text-left text-[15px] leading-snug transition disabled:cursor-default ${look}`}
             >
@@ -241,18 +226,6 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
           );
         })}
       </div>
-
-      {knowledge && answered && (
-        <div ref={feedback} role="status" className="mt-5 rounded-2xl border border-[#49362F]/10 bg-white p-5 shadow-sm">
-          <p className={`font-heading text-xl ${value === knowledge.correct ? 'text-emerald-700' : 'text-[#9A6E65]'}`}>
-            {value === knowledge.correct ? QUIZ_UI.right : QUIZ_UI.wrong}
-          </p>
-          {value !== knowledge.correct && (
-            <p className="mt-1 text-[14px] font-medium">{QUIZ_UI.rightAnswer} {knowledge.answers[LETTERS.indexOf(knowledge.correct)]}</p>
-          )}
-          <p className="mt-2 text-[15px] leading-relaxed text-[#5f4c45]">{knowledge.explain}</p>
-        </div>
-      )}
 
       <nav className="mt-7 flex items-center justify-between gap-3">
         <button

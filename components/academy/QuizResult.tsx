@@ -1,11 +1,11 @@
 'use client';
 
-// The result as shown after the email step (the same report is emailed by the API route).
+// The result as shown after the email step: score, level, areas. The answers go by email only.
 import Image from 'next/image';
 import { REPORT_UI } from '@/lib/academy/quiz-content';
 import type { QuizReport } from '@/lib/academy/quiz-engine';
 
-type ShownReport = Omit<QuizReport, 'record'>;
+type ShownReport = Omit<QuizReport, 'record' | 'review'>;
 
 const Eyebrow = ({ children }: { children: React.ReactNode }) => (
   <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#9A6E65]">{children}</p>
@@ -63,29 +63,6 @@ export default function QuizResult({ report: r, email, emailStatus, onRestart }:
             </div>
           ))}
         </Card>
-      </section>
-
-      <section>
-        <h2 className="font-heading text-3xl">{REPORT_UI.review}</h2>
-        {r.review.length === 0 ? (
-          <Card className="mt-4"><p className="text-[15px]">{REPORT_UI.reviewNone}</p></Card>
-        ) : (
-          <div className="mt-4 space-y-3">
-            {r.review.map((q) => (
-              <Card key={q.id} className="flex gap-4">
-                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl">
-                  <Image src={q.image} alt="" fill sizes="80px" className="object-cover" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-heading text-[17px] leading-snug">{q.title}</p>
-                  <p className="mt-2 text-[14px] text-[#9A6E65]"><span className="line-through decoration-[#9A6E65]/50">{q.yours}</span></p>
-                  <p className="mt-1 text-[14px] font-semibold text-emerald-700">✓ {q.right}</p>
-                  <p className="mt-2 text-[14px] leading-relaxed text-[#5f4c45]">{q.explain}</p>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
       </section>
 
       <section className="overflow-hidden rounded-[26px] bg-[#49362F] text-white md:grid md:grid-cols-[1fr_200px]">

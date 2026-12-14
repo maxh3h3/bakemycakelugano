@@ -67,8 +67,9 @@ export function buildReport(answers: Answers) {
   // Weakest = lowest share right; a tie goes to the earlier area (the basics first). Stored only.
   const weakest = [...areas].sort((a, b) => a.right / a.of - b.right / b.of)[0];
 
-  const review = KNOWLEDGE.filter((q) => !isRight(q, answers)).map((q) => ({
-    id: q.id, title: q.title, image: q.image, yours: answerText(q, answers[q.id]), right: answerText(q, q.correct), explain: q.explain,
+  // Every question with the right answer: sent by email only, never shown on the page.
+  const review = KNOWLEDGE.map((q) => ({
+    id: q.id, title: q.title, image: q.image, ok: isRight(q, answers), yours: answerText(q, answers[q.id]), right: answerText(q, q.correct), explain: q.explain,
   }));
 
   return {
