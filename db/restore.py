@@ -11,7 +11,8 @@ import gzip, json, os, pathlib, subprocess, sys
 
 # Parent tables first: same order as BACKUP_TABLES in lib/db/backup.ts.
 ORDER = ['clients', 'orders', 'order_items', 'checkout_attempts', 'financial_transactions', 'meetings',
-         'order_emails', 'b2b_prospects', 'cake_configurations', 'user_profiles', 'academy_quiz_results']
+         'order_emails', 'b2b_prospects', 'cake_configurations', 'user_profiles', 'academy_quiz_results',
+         'academy_quiz_events']
 
 args = [a for a in sys.argv[1:] if a != '--replace']
 if len(args) != 1:

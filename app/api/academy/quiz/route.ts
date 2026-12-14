@@ -10,6 +10,7 @@ import { renderQuizEmail } from '@/lib/academy/quiz-email';
 import { QUIZ_VERSION, PRIVACY_NOTICE_VERSION, QUESTIONS } from '@/lib/academy/quiz-content';
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TRACKING_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'source'];
 
 const clean = (v: unknown) => String(v ?? '').replace(/[^\w\-.~ ]/g, '').trim().slice(0, 120);
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
       seconds_taken: seconds,
       tracking,
       locale: clean(body.locale) || null,
+      visit_id: UUID_RE.test(String(body.visit_id ?? '')) ? String(body.visit_id) : null,
     })
     .returning({ id: academy_quiz_results.id })
     .then(([r]) => r, (insertError) => {

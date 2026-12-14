@@ -453,9 +453,26 @@ CREATE TABLE IF NOT EXISTS academy_quiz_results (
   locale TEXT,
   email_status TEXT NOT NULL DEFAULT 'pending' CHECK (email_status IN ('pending', 'sent', 'failed', 'skipped')),
   email_error TEXT,
-  resend_message_id TEXT
+  resend_message_id TEXT,
+  visit_id UUID
 );
 
 CREATE INDEX IF NOT EXISTS academy_quiz_results_created_idx ON academy_quiz_results (created_at DESC);
 CREATE INDEX IF NOT EXISTS academy_quiz_results_email_idx ON academy_quiz_results (lower(email));
 
+-- Anonymous quiz funnel: one row per step a visit reaches. Read by /admin/academy.
+CREATE TABLE IF NOT EXISTS academy_quiz_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  visit_id UUID NOT NULL,
+  event TEXT NOT NULL CHECK (event IN ('landing', 'start', 'question', 'email_view', 'submit')),
+  step INTEGER,
+  question_id TEXT,
+  ms INTEGER,
+  quiz_version TEXT NOT NULL,
+  source TEXT,
+  campaign TEXT
+);
+
+CREATE INDEX IF NOT EXISTS academy_quiz_events_created_idx ON academy_quiz_events (created_at DESC);
+CREATE INDEX IF NOT EXISTS academy_quiz_events_visit_idx ON academy_quiz_events (visit_id);

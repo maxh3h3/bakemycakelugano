@@ -11,6 +11,7 @@ import { putObject, deleteObject } from '../storage/r2';
 export const BACKUP_TABLES = [
   'clients', 'orders', 'order_items', 'checkout_attempts', 'financial_transactions', 'meetings',
   'order_emails', 'b2b_prospects', 'cake_configurations', 'user_profiles', 'academy_quiz_results',
+  'academy_quiz_events',
 ] as const;
 
 const KEEP_DAYS = 30;

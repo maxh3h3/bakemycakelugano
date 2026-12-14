@@ -6,7 +6,7 @@
 // Italian only for now: the Academy and its ads are in Italian.
 
 export const QUIZ_VERSION = 'academy-q3-2026-12';
-export const PRIVACY_NOTICE_VERSION = 'academy-privacy-draft-2026-12';
+export const PRIVACY_NOTICE_VERSION = 'academy-privacy-draft-2026-12-14';
 
 export type AreaKey = 'basi' | 'cottura' | 'decorazione' | 'evento';
 export type Letter = 'A' | 'B' | 'C' | 'D' | 'E';
@@ -300,7 +300,7 @@ export const PRIVACY = {
   // DRAFT, carried over from the first quiz: Bake My Cake must review and approve it.
   body: [
     'Titolare del trattamento: Bake My Cake Sagl, Via Selva 4, 6900 Massagno (Svizzera), info@bakemycakelugano.ch.',
-    'Dati raccolti: le tue risposte al test, il tuo indirizzo email, le tue scelte sul consenso e la provenienza della visita (ad esempio il link di Instagram da cui arrivi). Non raccogliamo nome, telefono o altri dati non necessari.',
+    'Dati raccolti: le tue risposte al test, il tuo indirizzo email, le tue scelte sul consenso e la provenienza della visita (ad esempio il link di Instagram da cui arrivi). Per migliorare il test registriamo anche, in forma anonima, a quale domanda arrivi e quanto tempo impieghi, senza cookie. Non raccogliamo nome, telefono o altri dati non necessari.',
     'Finalità: usiamo le risposte per calcolare il tuo risultato, e l’email per inviartelo. In forma aggregata e anonima, usiamo le risposte anche per capire quali corsi sono più utili.',
     'Comunicazioni future: ti invieremo consigli e novità solo se lo hai scelto con l’apposita casella. Puoi revocare il consenso in qualsiasi momento, rispondendo a una nostra email o scrivendo a info@bakemycakelugano.ch.',
     'Fornitori: i dati sono conservati nella banca dati di Bake My Cake e l’email viene inviata tramite un servizio di invio professionale.',

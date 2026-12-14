@@ -326,10 +326,30 @@ export const academy_quiz_results = pgTable("academy_quiz_results", {
 	email_status: text().default('pending').notNull(),
 	email_error: text(),
 	resend_message_id: text(),
+	visit_id: uuid(),
 }, (table) => [
 	index("academy_quiz_results_created_idx").using("btree", table.created_at.desc().nullsFirst().op("timestamptz_ops")),
 	index("academy_quiz_results_email_idx").using("btree", sql`lower(email)`),
 	check("academy_quiz_results_score_check", sql`score >= 0 AND score <= 10`),
 	check("academy_quiz_results_lead_qualification_check", sql`lead_qualification = ANY (ARRAY['High'::text, 'Medium'::text, 'Low'::text])`),
 	check("academy_quiz_results_email_status_check", sql`email_status = ANY (ARRAY['pending'::text, 'sent'::text, 'failed'::text, 'skipped'::text])`),
+]);
+
+// Anonymous quiz funnel: one row per step a visit reaches (no email, no cookie; the visit id is a
+// random id kept on the device). Read by /admin/academy.
+export const academy_quiz_events = pgTable("academy_quiz_events", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+	visit_id: uuid().notNull(),
+	event: text().notNull(),
+	step: integer(),
+	question_id: text(),
+	ms: integer(),
+	quiz_version: text().notNull(),
+	source: text(),
+	campaign: text(),
+}, (table) => [
+	index("academy_quiz_events_created_idx").using("btree", table.created_at.desc().nullsFirst().op("timestamptz_ops")),
+	index("academy_quiz_events_visit_idx").using("btree", table.visit_id.asc().nullsLast().op("uuid_ops")),
+	check("academy_quiz_events_event_check", sql`event = ANY (ARRAY['landing'::text, 'start'::text, 'question'::text, 'email_view'::text, 'submit'::text])`),
 ]);

@@ -12,6 +12,7 @@ import {
 } from '@/lib/academy/quiz-content';
 import { isAnswered, isComplete, type Answers, type QuizReport } from '@/lib/academy/quiz-engine';
 import QuizResult from './QuizResult';
+import { sendEvent, visitId } from '@/lib/academy/quiz-analytics';
 
 type Screen = 'landing' | 'quiz' | 'email' | 'result';
 type ShownReport = Omit<QuizReport, 'record' | 'review'>;
@@ -61,6 +62,14 @@ export default function QuizApp({ locale }: { locale: string }) {
     setLoaded(true);
   }, []);
 
+  // Funnel: a visit that lands on the start screen.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!loaded || landed.current || state.screen !== 'landing') return;
+    landed.current = true;
+    sendEvent('landing', state.tracking);
+  }, [loaded, state.screen, state.tracking]);
+
   useEffect(() => {
     if (!loaded) return;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* private mode */ }
@@ -74,6 +83,7 @@ export default function QuizApp({ locale }: { locale: string }) {
 
   const start = () => {
     if (!state.startedAt) track('trackCustom', 'AcademyQuizStart');
+    sendEvent('start', state.tracking);
     goTo({ screen: 'quiz', step: 0, startedAt: state.startedAt ?? Date.now() });
   };
   const restart = () => goTo({ ...fresh(state.tracking) });
@@ -96,7 +106,7 @@ export default function QuizApp({ locale }: { locale: string }) {
           state={state}
           locale={locale}
           onBack={() => goTo({ screen: 'quiz', step: QUESTIONS.length - 1 })}
-          onDone={(result) => { track('track', 'Lead', { content_name: 'academy_quiz' }); goTo({ screen: 'result', result }); }}
+          onDone={(result) => { track('track', 'Lead', { content_name: 'academy_quiz' }); sendEvent('submit', state.tracking); goTo({ screen: 'result', result }); }}
         />
       )}
       {state.screen === 'result' && state.result && (
@@ -157,7 +167,13 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
   const knowledge = q.kind === 'knowledge' ? (q as KnowledgeQuestion) : null;
   const next = QUESTIONS[index + 1];
 
+  // Time on this question: from when it is shown to when the person moves on.
+  const shownAt = useRef(Date.now());
+  useEffect(() => { shownAt.current = Date.now(); }, [index]);
+  const passed = (id: string) => sendEvent('question', state.tracking, { step: index, question_id: id, ms: Date.now() - shownAt.current });
+
   const advance = () => {
+    if (answered) passed(q.id);
     if (index < total - 1) goTo({ step: index + 1 });
     else if (isComplete(state.answers)) goTo({ screen: 'email' });
   };
@@ -173,6 +189,7 @@ function Quiz({ state, update, goTo }: { state: Progress; update: (p: Partial<Pr
     update({ answers });
     // A first pick on a profile question moves on by itself.
     if (first) setTimeout(() => {
+      passed(q.id);
       if (index < total - 1) goTo({ step: index + 1, answers });
       else if (isComplete(answers)) goTo({ screen: 'email', answers });
     }, 350);
@@ -264,6 +281,9 @@ function EmailStep({ state, locale, onBack, onDone }: {
   const [sending, setSending] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
 
+  // Funnel: the visit reached the email screen.
+  useEffect(() => { sendEvent('email_view', state.tracking); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
@@ -277,7 +297,7 @@ function EmailStep({ state, locale, onBack, onDone }: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: address, privacy, marketing, website, answers: state.answers, locale, tracking: state.tracking,
+          email: address, privacy, marketing, website, answers: state.answers, locale, tracking: state.tracking, visit_id: visitId(),
           seconds: state.startedAt ? (Date.now() - state.startedAt) / 1000 : null,
         }),
       });
