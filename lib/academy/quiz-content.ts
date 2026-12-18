@@ -45,6 +45,7 @@ export const LANDING = {
     'Domande vere, sulle foto delle nostre torte.',
     'Il tuo punteggio e il tuo livello, subito.',
     'Le risposte giuste, con la spiegazione della pasticcera, via email.',
+    'In regalo: la nostra ricetta delle palline di Natale di zucchero, in PDF.',
   ],
   trust: ['Gratuito', '3 minuti', 'Dal principiante alla professionista'],
   cta: 'Inizia il test',
@@ -253,12 +254,13 @@ export const GOALS: Record<string, string> = {
 // ---------- Screens ----------
 export const EMAIL_UI = {
   title: 'Il tuo risultato è pronto!',
-  text: 'Lascia la tua email: qui vedi subito il punteggio, e ti mandiamo le risposte giuste con la spiegazione di ogni domanda.',
+  text: 'Lascia la tua email: qui vedi subito il punteggio, e ti mandiamo le risposte giuste con la spiegazione di ogni domanda, insieme alla nostra ricetta.',
   listTitle: 'Riceverai gratuitamente:',
   list: [
     'Il tuo punteggio e il tuo livello.',
     'Il risultato per ogni area.',
     'Le risposte giuste, con la spiegazione di ogni domanda.',
+    'In regalo, la ricetta delle palline di Natale di zucchero (PDF).',
   ],
   image: { src: '/images/academy/school-hands.jpg', alt: 'Cupcake al cioccolato decorati a mano nel laboratorio di Bake My Cake' },
   label: 'Il tuo indirizzo email',
@@ -275,8 +277,8 @@ export const EMAIL_UI = {
 };
 
 export const REPORT_UI = {
-  emailSent: (email: string) => `Le risposte giuste, con la spiegazione di ogni domanda, sono nella tua email: ti abbiamo scritto a ${email}. Se non la trovi, guarda anche nello spam.`,
-  emailNotSent: 'Non siamo riusciti a inviarti l’email adesso: ti scriveremo appena possibile con le risposte e le spiegazioni.',
+  emailSent: (email: string) => `Le risposte giuste, con la spiegazione di ogni domanda, e la ricetta in PDF sono nella tua email: ti abbiamo scritto a ${email}. Se non la trovi, guarda anche nello spam.`,
+  emailNotSent: 'Non siamo riusciti a inviarti l’email adesso: ti scriveremo appena possibile con le risposte, le spiegazioni e la ricetta.',
   scoreEyebrow: 'Il tuo punteggio',
   scoreOf: (n: number, total: number) => `${n} su ${total}`,
   level: 'Il tuo livello',
@@ -286,6 +288,8 @@ export const REPORT_UI = {
   review: 'Le risposte, con la spiegazione',
   yourAnswer: 'La tua risposta',
   rightAnswer: 'Risposta giusta',
+  recipeTitle: 'In allegato, la nostra ricetta',
+  recipe: 'Le palline di Natale di zucchero, trasparenti come il vetro, senza isomalto: ingredienti, procedimento e il punto giusto di cottura. La trovi in PDF in fondo a questa email.',
   academyTitle: 'Bake My Cake Academy',
   academy: 'Stiamo preparando i corsi della Bake My Cake Academy nel nostro laboratorio di Massagno. Se hai scelto di ricevere le nostre novità, sarai tra le prime a saperlo.',
   notice: 'Il punteggio riguarda le 8 domande di conoscenza del test: è un’indicazione, non una valutazione certificata.',
@@ -293,7 +297,14 @@ export const REPORT_UI = {
   restart: 'Rifai il test',
 };
 
-export const EMAIL_SUBJECT = 'Il tuo risultato del test Bake My Cake Academy';
+export const EMAIL_SUBJECT = 'Il tuo risultato del test, e la ricetta delle palline di zucchero';
+
+// Sent with every result email. The file lives next to the code (not in public/), so it
+// can only be had by doing the quiz.
+export const RECIPE_PDF = {
+  path: 'lib/academy/assets/Palline-di-Natale-di-zucchero-BakeMyCake.pdf',
+  filename: 'Palline-di-Natale-di-zucchero-BakeMyCake.pdf',
+};
 
 export const PRIVACY = {
   title: 'Informativa sulla privacy',

@@ -32,7 +32,7 @@ export function renderQuizEmail(r: QuizReport) {
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(EMAIL_SUBJECT)}</title>
 <style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:16px!important;padding-right:16px!important}}</style></head>
 <body style="margin:0;padding:0;background:${C.ivory}">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(`${r.score.correct} su ${r.score.total}: ${r.level.label}. Le risposte da ripassare, con la spiegazione.`)}</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(`${r.score.correct} su ${r.score.total}: ${r.level.label}. Le risposte con la spiegazione, e in allegato la nostra ricetta.`)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.ivory}"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px">
   <tr><td align="center" style="padding:6px 0 18px;font:600 12px/1 ${SANS};letter-spacing:4px;text-transform:uppercase;color:${C.cocoa}">Bake My Cake Academy &middot; Lugano</td></tr>
@@ -47,6 +47,7 @@ export function renderQuizEmail(r: QuizReport) {
         <p style="margin:16px 0 0">${label(REPORT_UI.goal)}</p><p style="margin:0;font:400 19px/1.3 ${SERIF};color:${C.cocoa}">${esc(r.goal)}</p></td></tr>
     </table>
   </td></tr>
+  ${section(card(`<h3 style="margin:0 0 8px;font:400 22px/1.2 ${SERIF};color:${C.cocoa}">📎 ${esc(REPORT_UI.recipeTitle)}</h3>${p(REPORT_UI.recipe, 'margin:0;')}`, C.blushSoft))}
   ${section(`${h2(REPORT_UI.areas)}${card(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${areaRows}</table>`)}`)}
   ${section(`${h2(REPORT_UI.review)}${review}`)}
   ${section(card(`<h3 style="margin:0 0 8px;font:400 22px/1.2 ${SERIF};color:${C.cocoa}">${esc(REPORT_UI.academyTitle)}</h3>${p(REPORT_UI.academy, 'margin:0;')}`, C.blushSoft))}
@@ -66,6 +67,7 @@ export function renderQuizEmail(r: QuizReport) {
     'BAKE MY CAKE ACADEMY · LUGANO', '',
     `${REPORT_UI.scoreEyebrow}: ${r.score.correct} su ${r.score.total} · ${r.level.label}`,
     `${REPORT_UI.goal}: ${r.goal}`, '',
+    REPORT_UI.recipeTitle.toUpperCase(), REPORT_UI.recipe, '',
     REPORT_UI.areas.toUpperCase(), ...r.areas.map((a) => `- ${a.label}: ${a.value}`), '',
     REPORT_UI.review.toUpperCase(),
     ...r.review.flatMap((q, i) => [`${i + 1}. ${q.title}`, ...(q.ok ? [] : [`  ${REPORT_UI.yourAnswer}: ${q.yours}`]), `  ${REPORT_UI.rightAnswer}: ${q.right}`, `  ${q.explain}`, '']),

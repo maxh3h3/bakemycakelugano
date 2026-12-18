@@ -7,7 +7,23 @@ import { resend, emailConfig } from '@/lib/resend/client';
 import { sendTelegramMessage } from '@/lib/telegram/client';
 import { buildReport, isComplete, type Answers } from '@/lib/academy/quiz-engine';
 import { renderQuizEmail } from '@/lib/academy/quiz-email';
-import { QUIZ_VERSION, PRIVACY_NOTICE_VERSION, QUESTIONS } from '@/lib/academy/quiz-content';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { QUIZ_VERSION, PRIVACY_NOTICE_VERSION, QUESTIONS, RECIPE_PDF } from '@/lib/academy/quiz-content';
+
+// The recipe PDF, read once per server process. If it can't be read the email still goes out,
+// without the attachment, and the next request tries again.
+let recipePdf: Promise<Buffer> | null = null;
+async function recipeAttachment() {
+  recipePdf ??= readFile(path.join(process.cwd(), RECIPE_PDF.path));
+  try {
+    return [{ filename: RECIPE_PDF.filename, content: await recipePdf }];
+  } catch (error) {
+    recipePdf = null;
+    console.error('[academy-quiz] recipe PDF missing, sending without it', error);
+    return [];
+  }
+}
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,6 +103,7 @@ export async function POST(request: NextRequest) {
         subject: message.subject,
         html: message.html,
         text: message.text,
+        attachments: await recipeAttachment(),
         tags: [{ name: 'source', value: 'academy_quiz' }],
       });
       if (error || !data?.id) {
@@ -101,6 +118,8 @@ export async function POST(request: NextRequest) {
       emailError = String((error as Error)?.message ?? error).slice(0, 300);
     }
   }
+
+  if (emailStatus === 'failed') console.error('[academy-quiz] email failed', emailError);
 
   if (row?.id) {
     await db.update(academy_quiz_results)
